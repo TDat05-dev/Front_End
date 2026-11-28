@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { IMAGE_ACCEPT } from '../services/imageUpload'
 import styles from '../assets/css/ChatPage.module.scss'
 
 type Props = {
   disabled: boolean
+  uploading?: boolean
+  // Component chỉ lo chọn file; upload + gửi tin do ChatPage xử lý (tách trách nhiệm UI / nghiệp vụ).
+  onImageSelected?: (file: File) => void
 }
 
-export default function ChatComposerTools({ disabled }: Props) {
+export default function ChatComposerTools({ disabled, uploading = false, onImageSelected }: Props) {
   const [panel, setPanel] = useState<'attachments' | 'stickers' | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const imageInputRef = useRef<HTMLInputElement>(null)
   const attachmentButtonRef = useRef<HTMLButtonElement>(null)
   const stickerButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -35,8 +40,20 @@ export default function ChatComposerTools({ disabled }: Props) {
     }
   }, [panel])
 
+  function handlePickImage() {
+    setPanel(null)
+    imageInputRef.current?.click()
+  }
+
+  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file) onImageSelected?.(file)
+  }
+
   return (
     <div className={styles.composerTools} ref={containerRef}>
+      <input ref={imageInputRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={handleImageChange} />
       <button
         ref={attachmentButtonRef}
         type="button"
@@ -45,10 +62,10 @@ export default function ChatComposerTools({ disabled }: Props) {
         title="Đính kèm"
         aria-expanded={panel === 'attachments'}
         aria-controls={panel === 'attachments' ? 'chat-attachment-panel' : undefined}
-        disabled={disabled}
+        disabled={disabled || uploading}
         onClick={() => setPanel(panel === 'attachments' ? null : 'attachments')}
       >
-        <i className="fa-solid fa-paperclip" aria-hidden="true" />
+        <i className={uploading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-paperclip'} aria-hidden="true" />
       </button>
 
       <button
@@ -67,7 +84,7 @@ export default function ChatComposerTools({ disabled }: Props) {
 
       {panel === 'attachments' && (
         <div id="chat-attachment-panel" className={styles.attachmentPanel} role="group" aria-label="Chọn loại đính kèm">
-          <button type="button" className={styles.attachmentOption}>
+          <button type="button" className={styles.attachmentOption} disabled={!onImageSelected} onClick={handlePickImage}>
             <i className="fa-regular fa-image" aria-hidden="true" />
             <span>Hình ảnh</span>
           </button>

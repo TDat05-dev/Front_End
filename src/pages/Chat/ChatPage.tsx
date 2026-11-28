@@ -5,6 +5,9 @@ import { auth } from '../../auth/auth'
 import {on, request, send,} from '../../services/socket'
 import type { Contact } from '../../data/contacts'
 import { getAddedContacts } from '../../data/addedContacts'
+import { isFirebaseConfigured } from '../../services/firebase'
+import { uploadImage, validateImage } from '../../services/imageUpload'
+import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
 import styles from '../../assets/css/ChatPage.module.scss'
 
 type Message = {
@@ -107,6 +110,10 @@ function latestMessage(messages: Message[]): Message | undefined {
   }, undefined)
 }
 
+function previewText(mes: string) {
+  return parseImageMessage(mes) ? '[Hình ảnh]' : mes
+}
+
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Đã xảy ra lỗi'
 }
@@ -134,6 +141,7 @@ export default function ChatPage() {
   const [listError, setListError] = useState<string | null>(null)
   const [chatError, setChatError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({})
   const previewVersionsRef = useRef<Record<string, number>>({})
@@ -144,6 +152,7 @@ export default function ChatPage() {
   const mountedRef = useRef(false)
   const endRef = useRef<HTMLDivElement>(null)
   const currentUser = auth.user ?? ''
+  const uploading = uploadProgress !== null
 
   function updateLivePreview(contact: Contact, message: Message) {
     const key = conversationKey(contact)
@@ -564,50 +573,41 @@ export default function ChatPage() {
     }, 800)
   }
 
-  function handleSend(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const text = draft.trim()
-    const contact = selectedRef.current
-    if (
-        !contact ||
-        !text ||
-        loadingHistory ||
-        !auth.isAuthenticated ||
-        !auth.user
-    ) {
-      return
-    }
-    setChatError(null)
+  // Dùng chung cho tin nhắn text và tin nhắn ảnh (mes là JSON string). Trả về false nếu gửi thất bại.
+  function sendMessage(contact: Contact, mes: string): boolean {
+    const me = auth.user
+    if (!auth.isAuthenticated || !me) return false
     try {
       send('SEND_CHAT', {
         type: contact.type === 1 ? 'room' : 'people',
         to: contact.name,
-        mes: text,
+        mes,
       })
     } catch {
-      setChatError(
-          'Không thể gửi tin nhắn. Nội dung nhập vẫn được giữ lại.',
-      )
-      return
+      return false
     }
-    const localKey = crypto.randomUUID()
     updateLivePreview(contact, {
-      name: auth.user!,
+      name: me,
       to: contact.name,
-      mes: text,
+      mes,
       type: contact.type,
     })
-    setMessages((previous) => [
-      ...previous,
-      {
-        localKey,
-        pending: true,
-        name: auth.user!,
-        to: contact.name,
-        mes: text,
-        type: contact.type,
-      },
-    ])
+    const active = selectedRef.current
+    if (active && conversationKey(active) === conversationKey(contact)) {
+      const localKey = crypto.randomUUID()
+      setMessages((previous) => [
+        ...previous,
+        {
+          localKey,
+          pending: true,
+          name: me,
+          to: contact.name,
+          mes,
+          type: contact.type,
+        },
+      ])
+      confirmSent(contact, localKey, mes)
+    }
     setContacts((previous) => [
       contact,
       ...previous.filter(
@@ -615,9 +615,74 @@ export default function ChatPage() {
               conversationKey(item) !== conversationKey(contact),
       ),
     ])
-    setDraft('')
-    confirmSent(contact, localKey, text)
+    return true
   }
+
+  function handleSend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const text = draft.trim()
+    const contact = selectedRef.current
+    if (!contact || !text || loadingHistory) return
+    setChatError(null)
+    if (!sendMessage(contact, text)) {
+      setChatError(
+          'Không thể gửi tin nhắn. Nội dung nhập vẫn được giữ lại.',
+      )
+      return
+    }
+    setDraft('')
+  }
+
+  async function handleImageSelected(file: File) {
+    const contact = selectedRef.current
+    const me = auth.user
+    if (!contact || !me || uploading) return
+
+    if (!isFirebaseConfigured) {
+      setChatError('Chưa cấu hình Firebase nên chưa gửi được ảnh. Hãy tạo file .env.local (xem .env.example).')
+      return
+    }
+    const invalid = validateImage(file)
+    if (invalid) {
+      setChatError(invalid)
+      return
+    }
+
+    setChatError(null)
+    setUploadProgress(0)
+    try {
+      const image = await uploadImage(file, me, (percent) => {
+        if (mountedRef.current) setUploadProgress(percent)
+      })
+      if (!mountedRef.current) return
+      // Đăng xuất / đổi tài khoản trong lúc upload thì không gửi nữa.
+      if (auth.user !== me) return
+      if (!sendMessage(contact, buildImageMessage(image))) {
+        setChatError('Upload ảnh xong nhưng không gửi được tin nhắn. Hãy thử lại.')
+      }
+    } catch (error: unknown) {
+      if (mountedRef.current) setChatError(getErrorMessage(error))
+    } finally {
+      if (mountedRef.current) setUploadProgress(null)
+    }
+  }
+
+  function renderContent(message: DisplayMessage) {
+    const image = parseImageMessage(message.mes)
+    if (!image) {
+      return (
+          <p className={styles.messageText}>
+            {message.mes}
+          </p>
+      )
+    }
+    return (
+        <a className={styles.imageLink} href={image.url} target="_blank" rel="noopener noreferrer" title="Mở ảnh gốc">
+          <img className={styles.messageImage} src={image.url} alt={image.name} loading="lazy" referrerPolicy="no-referrer"/>
+        </a>
+    )
+  }
+
   const filteredContacts = contacts.filter((contact) => {
     const matchesKeyword = normalize(contact.name).includes(normalize(keyword.trim()))
     const matchesFilter = conversationFilter === 'all' ||
@@ -682,7 +747,7 @@ export default function ChatPage() {
                 const unread = unreadCounts[key] ?? 0
                 const lastMessage = lastMessages[key]
                 const preview = lastMessage
-                    ? `${lastMessage.name === currentUser ? 'Bạn: ' : ''}${lastMessage.mes}`
+                    ? `${lastMessage.name === currentUser ? 'Bạn: ' : ''}${previewText(lastMessage.mes)}`
                     : contact.type === 1 ? 'Phòng chat' : 'Chat cá nhân'
                 const active = selected !== null &&
                     conversationKey(selected) === key
@@ -767,9 +832,7 @@ export default function ChatPage() {
                                         {message.name}
                                       </strong>
                                   )}
-                              <p className={styles.messageText}>
-                                {message.mes}
-                              </p>
+                              {renderContent(message)}
                               <small className={styles.messageMeta}>
                                 {message.pending ? 'Chờ xác nhận từ máy chủ' : message.createAt ?? ''}
                               </small>
@@ -778,10 +841,17 @@ export default function ChatPage() {
                       ))}
                       <div ref={endRef} />
                     </div>
+                    {uploading && (
+                        <p className={styles.uploadStatus} role="status">
+                          Đang tải ảnh lên... {uploadProgress}%
+                        </p>
+                    )}
                     <form className={styles.messageInput} onSubmit={handleSend}>
                       <ChatComposerTools
                           key={conversationKey(selected)}
                           disabled={loadingHistory}
+                          uploading={uploading}
+                          onImageSelected={(file) => void handleImageSelected(file)}
                       />
                       <label className={styles.inputWrapper}>
                         <input type="text" placeholder="Nhập tin nhắn..." aria-label="Nhập tin nhắn" autoComplete="off" value={draft} disabled={loadingHistory} onChange={(event) => setDraft(event.target.value)}/>
