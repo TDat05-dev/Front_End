@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import NavBar from '../../components/NavBar'
 import styles from '../../assets/css/FriendsPage.module.scss'
 import { useSocket } from '../../hooks/useSocket'
 import UserSearchPopup from '../../components/UserSearchPopup'
 import GroupPopup from '../../components/GroupPopup'
+import GroupInfoPopup from '../../components/GroupInfoPopup'
+import { isRoomMember } from '../../services/rooms'
 import { auth } from '../../auth/auth'
 import { getAddedContacts } from '../../data/addedContacts'
 import type { Contact, ContactType } from '../../data/contacts'
@@ -47,10 +49,38 @@ export default function FriendsPage() {
   const [showSearch, setShowSearch] = useState(false)
   const [showGroup, setShowGroup] = useState(false)
   const [added, setAdded] = useState(() => getAddedContacts(auth.user ?? ''))
+  const [infoRoom, setInfoRoom] = useState<string | null>(null)
+  const [roomsVersion, setRoomsVersion] = useState(0)
+  const [myRooms, setMyRooms] = useState<{ key: string; names: string[] } | null>(null)
+  const me = auth.user ?? ''
 
   const serverContacts: Contact[] = (data ?? []).map((c) => ({ ...c, type: Number(c.type) as ContactType }))
+  const roomNames = serverContacts.filter((c) => c.type === 1).map((c) => c.name)
+  const roomsKey = `${roomsVersion}|${roomNames.join('|')}`
+  const checkingRooms = !loading && !error && myRooms?.key !== roomsKey
+
+  useEffect(() => {
+    if (loading) return
+    let ignore = false
+    const names = roomsKey.split('|').slice(1).filter(Boolean)
+    const check = async () => {
+      const mine: string[] = []
+      for (const name of names) {
+        const member = await isRoomMember(name, me).catch(() => false)
+        if (ignore) return
+        if (member) mine.push(name)
+      }
+      if (!ignore) setMyRooms({ key: roomsKey, names: mine })
+    }
+    void check()
+    return () => {
+      ignore = true
+    }
+  }, [roomsKey, loading, me])
+
+  const joinedRooms = myRooms?.key === roomsKey ? myRooms.names : []
   const contacts: Contact[] = [
-    ...serverContacts,
+    ...serverContacts.filter((c) => c.type === 0 || joinedRooms.includes(c.name)),
     ...added.filter((a) => !serverContacts.some((c) => c.type === 0 && c.name === a.name)),
   ]
 
@@ -139,9 +169,10 @@ export default function FriendsPage() {
               </div>
 
               {loading && <p className={styles.empty}>Đang tải danh bạ...</p>}
+              {checkingRooms && tab !== 0 && <p className={styles.empty}>Đang kiểm tra các nhóm bạn tham gia...</p>}
               {error && <p className={styles.empty}>{error}</p>}
 
-              {!loading && !error && sections.length === 0 && (
+              {!loading && !error && !(checkingRooms && tab === 1) && sections.length === 0 && (
                   <p className={styles.empty}>{query ? 'Không có kết quả phù hợp' : 'Danh bạ trống'}</p>
               )}
 
@@ -156,6 +187,11 @@ export default function FriendsPage() {
                               <span className={styles.name}>{contact.name}</span>
                               <span className={styles.sub}>{contact.type === 1 ? 'Nhóm' : 'Cá nhân'}</span>
                             </div>
+                            {contact.type === 1 && (
+                                <button type="button" className={styles.infoButton} aria-label={`Thông tin nhóm ${contact.name}`} onClick={() => setInfoRoom(contact.name)}>
+                                  <i className="fa-solid fa-circle-info" aria-hidden="true" />
+                                </button>
+                            )}
                           </li>
                       ))}
                     </ul>
@@ -169,7 +205,19 @@ export default function FriendsPage() {
                 onClose={() => setShowGroup(false)}
                 onDone={() => {
                   reload()
+                  setRoomsVersion((v) => v + 1)
                   setTab(1)
+                }}
+            />
+        )}
+        {infoRoom && (
+            <GroupInfoPopup
+                name={infoRoom}
+                onClose={() => setInfoRoom(null)}
+                onLeft={() => {
+                  setInfoRoom(null)
+                  reload()
+                  setRoomsVersion((v) => v + 1)
                 }}
             />
         )}
