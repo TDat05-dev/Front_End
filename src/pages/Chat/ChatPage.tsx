@@ -5,6 +5,8 @@ import { auth } from '../../auth/auth'
 import {on, request, send,} from '../../services/socket'
 import type { Contact } from '../../data/contacts'
 import { getAddedContacts } from '../../data/addedContacts'
+import GroupInfoPopup from '../../components/GroupInfoPopup'
+import { hasMember, roomInfo } from '../../services/rooms'
 import { isFirebaseConfigured } from '../../services/firebase'
 import { uploadImage, validateImage } from '../../services/imageUpload'
 import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
@@ -141,6 +143,7 @@ export default function ChatPage() {
   const [listError, setListError] = useState<string | null>(null)
   const [chatError, setChatError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [showGroupInfo, setShowGroupInfo] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({})
@@ -426,7 +429,10 @@ export default function ChatPage() {
         const previewVersion = previewVersionsRef.current[conversationKey(room)] ?? 0
         const roomResponse = await requestHistory('GET_ROOM_CHAT_MES', room.name).catch(() => null)
         if (isIgnored() || auth.user !== me) return
-        const rawRoom = roomResponse?.status === 'success' ? roomMessages(roomResponse.data) : null
+        if (roomResponse?.status !== 'success') continue
+        const info = roomInfo(roomResponse.data)
+        if (info && !hasMember(info.members, me)) continue
+        const rawRoom = roomMessages(roomResponse.data)
         if (!rawRoom) {
           verified.push(room)
           continue
@@ -618,6 +624,18 @@ export default function ChatPage() {
     return true
   }
 
+  function leaveConversation(contact: Contact) {
+    const key = conversationKey(contact)
+    setShowGroupInfo(false)
+    setContacts((previous) => previous.filter((item) => conversationKey(item) !== key))
+    clearUnread(key)
+    selectedRef.current = null
+    readableConversationRef.current = null
+    setSelected(null)
+    setMessages([])
+    setNotice(null)
+  }
+
   function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const text = draft.trim()
@@ -795,10 +813,24 @@ export default function ChatPage() {
                         <span>{selected.type === 1 ? 'Phòng chat' : 'Chat cá nhân'}</span>
                       </div>
                     </div>
-                    <button type="button" className={styles.iconButton} aria-label="Tải lại tin nhắn" disabled={loadingHistory} onClick={() => void openConversation(selected)}>
-                      <i className="fa-solid fa-rotate-right" aria-hidden="true"/>
-                    </button>
+                    <div className={styles.headerActions}>
+                      {selected.type === 1 && (
+                          <button type="button" className={styles.iconButton} aria-label="Thông tin nhóm" onClick={() => setShowGroupInfo(true)}>
+                            <i className="fa-solid fa-circle-info" aria-hidden="true"/>
+                          </button>
+                      )}
+                      <button type="button" className={styles.iconButton} aria-label="Tải lại tin nhắn" disabled={loadingHistory} onClick={() => void openConversation(selected)}>
+                        <i className="fa-solid fa-rotate-right" aria-hidden="true"/>
+                      </button>
+                    </div>
                   </header>
+                  {showGroupInfo && selected.type === 1 && (
+                      <GroupInfoPopup
+                          name={selected.name}
+                          onClose={() => setShowGroupInfo(false)}
+                          onLeft={() => leaveConversation(selected)}
+                      />
+                  )}
                   {notice && (
                       <p className={styles.notice}>
                         {notice}

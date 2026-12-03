@@ -171,6 +171,11 @@ $bg-active: $color-active;
   padding: 0 20px;
   border-bottom: 1px solid $border;
 }
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .headerUser {
   display: flex;
   align-items: center;

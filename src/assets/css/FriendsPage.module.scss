@@ -243,6 +243,24 @@ $bg-hover: $color-hover;
   color: $color-text-muted;
 }
 
+.infoButton {
+  @include flex-center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 17px;
+  color: $color-icon;
+  cursor: pointer;
+
+  &:hover {
+    background: $color-active;
+    color: $color-primary;
+  }
+}
+
 .empty {
   margin: 0;
   padding: 32px 16px;
