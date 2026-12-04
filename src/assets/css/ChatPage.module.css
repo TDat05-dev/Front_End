@@ -184,6 +184,12 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .headerUser {
   display: flex;
   align-items: center;
@@ -509,6 +515,89 @@
 .composerStickerEmpty p {
   margin: 12px 0 0;
   font-size: 14px;
+}
+
+.richInputWrapper {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--color-input-bg);
+}
+.richInputWrapper:focus-within {
+  outline: 1px solid #0068ff;
+}
+
+.richEditor {
+  min-height: 24px;
+  max-height: 120px;
+  overflow-y: auto;
+  outline: none;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.richEditor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-placeholder);
+  pointer-events: none;
+}
+.richEditor[aria-disabled=true] {
+  opacity: 0.6;
+}
+
+.editorSticker {
+  display: inline-block;
+  margin: 0 2px;
+  vertical-align: middle;
+  user-select: all;
+}
+.editorSticker img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.inlineSticker {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  margin: 0 2px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.stickerGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.stickerItem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.stickerItem:hover {
+  background: var(--color-hover);
+}
+.stickerItem img {
+  display: block;
+  width: 100%;
+  max-width: 64px;
+  height: 64px;
+  object-fit: contain;
 }
 
 /*# sourceMappingURL=ChatPage.module.css.map */

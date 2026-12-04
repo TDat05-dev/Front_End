@@ -488,3 +488,93 @@ $bg-active: $color-active;
     font-size: 14px;
   }
 }
+
+.richInputWrapper {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: $color-input-bg;
+
+  &:focus-within {
+    outline: 1px solid $color-primary;
+  }
+}
+
+.richEditor {
+  min-height: 24px;
+  max-height: 120px;
+  overflow-y: auto;
+  outline: none;
+  color: $color-text;
+  font-size: 14px;
+  line-height: 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: $color-placeholder;
+    pointer-events: none;
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.6;
+  }
+}
+
+.editorSticker {
+  display: inline-block;
+  margin: 0 2px;
+  vertical-align: middle;
+  user-select: all;
+
+  img {
+    display: block;
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+  }
+}
+
+.inlineSticker {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  margin: 0 2px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.stickerGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.stickerItem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover {
+    background: $bg-hover;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    max-width: 64px;
+    height: 64px;
+    object-fit: contain;
+  }
+}
+
