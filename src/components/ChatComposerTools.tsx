@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { IMAGE_ACCEPT } from '../services/imageUpload'
+import { STICKERS } from '../data/stickers'
 import styles from '../assets/css/ChatPage.module.scss'
 
 type Props = {
@@ -7,9 +8,10 @@ type Props = {
   uploading?: boolean
   // Component chỉ lo chọn file; upload + gửi tin do ChatPage xử lý (tách trách nhiệm UI / nghiệp vụ).
   onImageSelected?: (file: File) => void
+  onStickerSelected?: (id: string) => void
 }
 
-export default function ChatComposerTools({ disabled, uploading = false, onImageSelected }: Props) {
+export default function ChatComposerTools({ disabled, uploading = false, onImageSelected, onStickerSelected }: Props) {
   const [panel, setPanel] = useState<'attachments' | 'stickers' | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -106,9 +108,24 @@ export default function ChatComposerTools({ disabled, uploading = false, onImage
               <i className="fa-solid fa-xmark" aria-hidden="true" />
             </button>
           </header>
-          <div className={styles.composerStickerEmpty}>
-            <i className="fa-regular fa-face-smile" aria-hidden="true" />
-            <p>Chưa có bộ sticker</p>
+          <div className={styles.stickerGrid}>
+            {STICKERS.map((sticker) => (
+              <button
+                key={sticker.id}
+                type="button"
+                className={styles.stickerItem}
+                aria-label={`Chèn sticker ${sticker.name}`}
+                title={sticker.name}
+                disabled={disabled || !onStickerSelected}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setPanel(null)
+                  onStickerSelected?.(sticker.id)
+                }}
+              >
+                <img src={sticker.url} alt="" width={64} height={64} loading="lazy" draggable={false} />
+              </button>
+            ))}
           </div>
         </section>
       )}

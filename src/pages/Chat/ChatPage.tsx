@@ -1,6 +1,8 @@
-import {useEffect, useRef, useState, type FormEvent,} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import NavBar from '../../components/NavBar'
-import ChatComposerTools from '../../components/ChatComposerTools'
+import RichMessageInput from '../../components/RichMessageInput'
+import { findSticker } from '../../data/stickers'
+import { parseRichMessage } from '../../utils/richMessage'
 import { auth } from '../../auth/auth'
 import {on, request, send,} from '../../services/socket'
 import type { Contact } from '../../data/contacts'
@@ -113,7 +115,9 @@ function latestMessage(messages: Message[]): Message | undefined {
 }
 
 function previewText(mes: string) {
-  return parseImageMessage(mes) ? '[Hình ảnh]' : mes
+  if (parseImageMessage(mes)) return '[Hình ảnh]'
+  const parts = parseRichMessage(mes)
+  return parts ? parts.map((part) => part.type === 'text' ? part.text : '[Sticker]').join('') : mes
 }
 
 function getErrorMessage(error: unknown) {
@@ -137,7 +141,6 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [keyword, setKeyword] = useState('')
   const [conversationFilter, setConversationFilter] = useState<'all' | 'unread'>('all')
-  const [draft, setDraft] = useState('')
   const [loadingList, setLoadingList] = useState(true)
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [listError, setListError] = useState<string | null>(null)
@@ -484,7 +487,6 @@ export default function ChatPage() {
 
     if (!sameConversation) {
       setMessages([])
-      setDraft('')
     }
 
     try {
@@ -636,19 +638,17 @@ export default function ChatPage() {
     setNotice(null)
   }
 
-  function handleSend(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const text = draft.trim()
+  function handleSend(content: string): boolean {
     const contact = selectedRef.current
-    if (!contact || !text || loadingHistory) return
+    if (!contact || !content.trim() || historyBusyRef.current) return false
     setChatError(null)
-    if (!sendMessage(contact, text)) {
+    if (!sendMessage(contact, content)) {
       setChatError(
           'Không thể gửi tin nhắn. Nội dung nhập vẫn được giữ lại.',
       )
-      return
+      return false
     }
-    setDraft('')
+    return true
   }
 
   async function handleImageSelected(file: File) {
@@ -686,6 +686,20 @@ export default function ChatPage() {
   }
 
   function renderContent(message: DisplayMessage) {
+    const parts = parseRichMessage(message.mes)
+    if (parts) {
+      return (
+        <p className={styles.messageText}>
+          {parts.map((part, index) => {
+            if (part.type === 'text') return <span key={index}>{part.text}</span>
+            const sticker = findSticker(part.id)
+            return sticker
+              ? <img key={index} className={styles.inlineSticker} src={sticker.url} alt={sticker.name} title={sticker.name} width={40} height={40} draggable={false} />
+              : <span key={index}>[Sticker]</span>
+          })}
+        </p>
+      )
+    }
     const image = parseImageMessage(message.mes)
     if (!image) {
       return (
@@ -878,20 +892,13 @@ export default function ChatPage() {
                           Đang tải ảnh lên... {uploadProgress}%
                         </p>
                     )}
-                    <form className={styles.messageInput} onSubmit={handleSend}>
-                      <ChatComposerTools
+                    <RichMessageInput
                           key={conversationKey(selected)}
                           disabled={loadingHistory}
                           uploading={uploading}
+                          onSend={handleSend}
                           onImageSelected={(file) => void handleImageSelected(file)}
-                      />
-                      <label className={styles.inputWrapper}>
-                        <input type="text" placeholder="Nhập tin nhắn..." aria-label="Nhập tin nhắn" autoComplete="off" value={draft} disabled={loadingHistory} onChange={(event) => setDraft(event.target.value)}/>
-                      </label>
-                      <button type="submit" className={styles.inputButton} aria-label="Gửi tin nhắn" disabled={loadingHistory || !draft.trim()}>
-                        <i className="fa-solid fa-paper-plane" aria-hidden="true"/>
-                      </button>
-                    </form>
+                    />
                   </section>
                 </>
             )}
