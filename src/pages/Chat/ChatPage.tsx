@@ -9,6 +9,7 @@ import type { Contact } from '../../data/contacts'
 import { getAddedContacts } from '../../data/addedContacts'
 import GroupInfoPopup from '../../components/GroupInfoPopup'
 import { hasMember, roomInfo } from '../../services/rooms'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { isFirebaseConfigured } from '../../services/firebase'
 import { uploadImage, validateImage } from '../../services/imageUpload'
 import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
@@ -715,6 +716,12 @@ export default function ChatPage() {
     )
   }
 
+  // Chỉ hỏi trạng thái của chat 1-1 (API CHECK_USER_ONLINE không áp dụng cho nhóm).
+  const online = useOnlineStatus(
+      contacts.filter((contact) => contact.type === 0).map((contact) => contact.name),
+      selected?.type === 0 ? selected.name : null,
+  )
+  const selectedOnline = selected?.type === 0 ? online[selected.name] : undefined
   const filteredContacts = contacts.filter((contact) => {
     const matchesKeyword = normalize(contact.name).includes(normalize(keyword.trim()))
     const matchesFilter = conversationFilter === 'all' ||
@@ -783,14 +790,17 @@ export default function ChatPage() {
                     : contact.type === 1 ? 'Phòng chat' : 'Chat cá nhân'
                 const active = selected !== null &&
                     conversationKey(selected) === key
+                const isOnline = contact.type === 0 && online[contact.name] === true
                 return (
                     <button key={key} type="button" disabled={loadingHistory} className={`${styles.chatItem} ${active ? styles.chatItemActive : ''}`} onClick={() => void openConversation(contact)}>
-                  <span className={styles.avatar}>
+                  <span className={styles.avatarWrapper}><span className={styles.avatar}>
                     {contact.type === 1 ? (
                         <i className="fa-solid fa-users" aria-hidden="true"/>
                     ) : (
                         initials(contact.name)
                     )}
+                    </span>
+                    {isOnline && <span className={styles.online} title="Đang hoạt động" aria-label="Đang hoạt động"/>}
                   </span>
                       <span className={styles.chatInfo}>
                     <span className={`${styles.name} ${unread > 0 ? styles.unreadName : ''}`}>
@@ -819,12 +829,21 @@ export default function ChatPage() {
                 <>
                   <header className={styles.header}>
                     <div className={styles.headerUser}>
+                  <span className={styles.avatarWrapper}>
                   <span className={styles.avatar}>
                     {selected.type === 1 ? (<i className="fa-solid fa-users" aria-hidden="true"/>) : (initials(selected.name))}
+                    </span>
+                    {selectedOnline === true && <span className={styles.online} aria-hidden="true"/>}
                   </span>
                       <div className={styles.headerInfo}>
                         <h2>{selected.name}</h2>
-                        <span>{selected.type === 1 ? 'Phòng chat' : 'Chat cá nhân'}</span>
+                        <span className={selectedOnline === true ? styles.statusOnline : undefined}>
+                          {selected.type === 1
+                              ? 'Phòng chat'
+                              : selectedOnline === undefined
+                                  ? 'Chat cá nhân'
+                                  : selectedOnline ? 'Đang hoạt động' : 'Không hoạt động'}
+                        </span>
                       </div>
                     </div>
                     <div className={styles.headerActions}>
