@@ -212,6 +212,24 @@ $bg-hover: $color-hover;
   }
 }
 
+.avatarWrapper {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+
+.online {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid $color-bg;
+  border-radius: 50%;
+  background: #12b76a;
+}
+
 .avatar {
   @include flex-center;
   flex-shrink: 0;
@@ -267,4 +285,8 @@ $bg-hover: $color-hover;
   text-align: center;
   font-size: 14px;
   color: $color-text-muted;
+}
+
+.subOnline {
+  color: #12b76a;
 }
