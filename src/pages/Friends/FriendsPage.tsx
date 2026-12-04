@@ -8,6 +8,7 @@ import GroupInfoPopup from '../../components/GroupInfoPopup'
 import { isRoomMember } from '../../services/rooms'
 import { auth } from '../../auth/auth'
 import { getAddedContacts } from '../../data/addedContacts'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import type { Contact, ContactType } from '../../data/contacts'
 
 type SortOrder = 'asc' | 'desc'
@@ -32,11 +33,14 @@ function initials(name: string) {
   return name.slice(0, 2).toUpperCase()
 }
 
-function Avatar({ contact }: { contact: Contact }) {
+function Avatar({ contact, online = false }: { contact: Contact; online?: boolean }) {
   return (
-      <span className={styles.avatar} style={{ background: AVATAR_COLORS[contact.name.length % AVATAR_COLORS.length] }}>
-      {contact.type === 1 ? <i className="fa-solid fa-users" aria-hidden="true" /> : initials(contact.name)}
-    </span>
+      <span className={styles.avatarWrapper}>
+        <span className={styles.avatar} style={{ background: AVATAR_COLORS[contact.name.length % AVATAR_COLORS.length] }}>
+          {contact.type === 1 ? <i className="fa-solid fa-users" aria-hidden="true" /> : initials(contact.name)}
+        </span>
+        {online && <span className={styles.online} aria-hidden="true" />}
+      </span>
   )
 }
 
@@ -83,6 +87,7 @@ export default function FriendsPage() {
     ...serverContacts.filter((c) => c.type === 0 || joinedRooms.includes(c.name)),
     ...added.filter((a) => !serverContacts.some((c) => c.type === 0 && c.name === a.name)),
   ]
+  const online = useOnlineStatus(contacts.filter((c) => c.type === 0).map((c) => c.name))
 
   const query = keyword.trim()
   const peopleCount = contacts.filter((c) => c.type === 0).length
@@ -182,10 +187,12 @@ export default function FriendsPage() {
                     <ul className={styles.list}>
                       {section.contacts.map((contact) => (
                           <li key={`${contact.type}-${contact.name}`} className={styles.item}>
-                            <Avatar contact={contact} />
+                            <Avatar contact={contact} online={contact.type === 0 && online[contact.name] === true} />
                             <div className={styles.info}>
                               <span className={styles.name}>{contact.name}</span>
-                              <span className={styles.sub}>{contact.type === 1 ? 'Nhóm' : 'Cá nhân'}</span>
+                              {contact.type === 0 && online[contact.name] === true
+                                  ? <span className={`${styles.sub} ${styles.subOnline}`}>Đang hoạt động</span>
+                                  : <span className={styles.sub}>{contact.type === 1 ? 'Nhóm' : 'Cá nhân'}</span>}
                             </div>
                             {contact.type === 1 && (
                                 <button type="button" className={styles.infoButton} aria-label={`Thông tin nhóm ${contact.name}`} onClick={() => setInfoRoom(contact.name)}>
