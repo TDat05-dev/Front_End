@@ -619,3 +619,58 @@ $bg-active: $color-active;
 .headerInfo .statusOnline {
   color: #12b76a;
 }
+
+.linkPreview {
+  display: block;
+  width: 360px;
+  max-width: 100%;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid $border;
+  border-radius: 10px;
+  color: $color-text;
+  background: $color-bg;
+  text-decoration: none;
+
+  &:hover strong {
+    text-decoration: underline;
+  }
+}
+
+.linkPreviewImage {
+  display: block;
+  width: 100%;
+  max-height: 190px;
+  object-fit: cover;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.linkPreviewDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+
+  small {
+    color: $color-text-muted;
+    font-size: 12px;
+  }
+
+  strong {
+    font-size: 14px;
+  }
+
+  > span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    color: $color-text-muted;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}

@@ -197,6 +197,24 @@
   background: var(--color-hover);
 }
 
+.avatarWrapper {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+
+.online {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+  background: #12b76a;
+}
+
 .avatar {
   display: flex;
   align-items: center;
@@ -255,6 +273,10 @@
   text-align: center;
   font-size: 14px;
   color: var(--color-text-muted);
+}
+
+.subOnline {
+  color: #12b76a;
 }
 
 /*# sourceMappingURL=FriendsPage.module.css.map */
