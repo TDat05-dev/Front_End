@@ -578,6 +578,44 @@ $bg-active: $color-active;
   }
 }
 
+.fileMessage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 320px;
+  padding: 6px 0;
+  color: $color-text;
+  text-decoration: none;
+
+  > i {
+    flex-shrink: 0;
+    color: $color-primary;
+    font-size: 22px;
+  }
+
+  &:hover strong {
+    text-decoration: underline;
+  }
+}
+
+.fileDetails {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  strong {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    color: $color-text-muted;
+    font-size: 12px;
+  }
+}
+
 .headerInfo .statusOnline {
   color: #12b76a;
 }

@@ -13,6 +13,8 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { isFirebaseConfigured } from '../../services/firebase'
 import { uploadImage, validateImage } from '../../services/imageUpload'
 import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
+import { uploadFile } from '../../services/fileUpload'
+import { buildFileMessage, parseFileMessage, formatFileSize } from '../../utils/fileMessage'
 import styles from '../../assets/css/ChatPage.module.scss'
 
 type Message = {
@@ -116,6 +118,8 @@ function latestMessage(messages: Message[]): Message | undefined {
 }
 
 function previewText(mes: string) {
+  const file = parseFileMessage(mes)
+  if (file) return `[File] ${file.name}`
   if (parseImageMessage(mes)) return '[Hình ảnh]'
   const parts = parseRichMessage(mes)
   return parts ? parts.map((part) => part.type === 'text' ? part.text : '[Sticker]').join('') : mes
@@ -149,6 +153,8 @@ export default function ChatPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [showGroupInfo, setShowGroupInfo] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [uploadingFile, setUploadingFile] = useState(false)
+  const fileUploadBusyRef = useRef(false)
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({})
   const previewVersionsRef = useRef<Record<string, number>>({})
@@ -686,7 +692,42 @@ export default function ChatPage() {
     }
   }
 
+  async function handleFileSelected(file: File) {
+    const contact = selectedRef.current
+    const me = auth.user
+    if (!contact || !me || !auth.isAuthenticated || uploading || fileUploadBusyRef.current) return
+
+    fileUploadBusyRef.current = true
+    setUploadingFile(true)
+    setChatError(null)
+    try {
+      const uploaded = await uploadFile(file)
+      if (!mountedRef.current || auth.user !== me || !auth.isAuthenticated) return
+      if (!sendMessage(contact, buildFileMessage(uploaded))) {
+        setChatError('File đã tải lên nhưng chưa gửi được tin nhắn')
+      }
+    } catch (error: unknown) {
+      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error))
+    } finally {
+      fileUploadBusyRef.current = false
+      if (mountedRef.current) setUploadingFile(false)
+    }
+  }
+
   function renderContent(message: DisplayMessage) {
+    const file = parseFileMessage(message.mes)
+    if (file) {
+      return (
+        <a className={styles.fileMessage} href={file.url} target="_blank" rel="noopener noreferrer" download={file.name}>
+          <i className="fa-regular fa-file-lines" aria-hidden="true" />
+          <span className={styles.fileDetails}>
+            <strong>{file.name}</strong>
+            <small>{formatFileSize(file.size)} · Mở / tải xuống</small>
+          </span>
+          <i className="fa-solid fa-circle-arrow-down" aria-hidden="true" />
+        </a>
+      )
+    }
     const parts = parseRichMessage(message.mes)
     if (parts) {
       return (
@@ -811,9 +852,7 @@ export default function ChatPage() {
                     </span>
                   </span>
                       {unread > 0 && (
-                          <span className={styles.unreadBadge} aria-label={`${unread} tin nhắn chưa đọc`}>
-                            {unread > 99 ? '99+' : unread}
-                          </span>
+                          <span className={styles.unreadBadge} aria-label={`${unread} tin nhắn chưa đọc`}>{unread > 99 ? '99+' : unread}</span>
                       )}
                     </button>
                 )
@@ -822,9 +861,7 @@ export default function ChatPage() {
           </aside>
           <main className={styles.content}>
             {!selected ? (
-                <p className={styles.empty}>
-                  Chọn một hội thoại để bắt đầu
-                </p>
+                <p className={styles.empty}>Chọn một hội thoại để bắt đầu</p>
             ) : (
                 <>
                   <header className={styles.header}>
@@ -858,21 +895,13 @@ export default function ChatPage() {
                     </div>
                   </header>
                   {showGroupInfo && selected.type === 1 && (
-                      <GroupInfoPopup
-                          name={selected.name}
-                          onClose={() => setShowGroupInfo(false)}
-                          onLeft={() => leaveConversation(selected)}
-                      />
+                      <GroupInfoPopup name={selected.name} onClose={() => setShowGroupInfo(false)} onLeft={() => leaveConversation(selected)}/>
                   )}
                   {notice && (
-                      <p className={styles.notice}>
-                        {notice}
-                      </p>
+                      <p className={styles.notice}>{notice}</p>
                   )}
                   {chatError && (
-                      <p className={styles.error} role="alert">
-                        {chatError}
-                      </p>
+                      <p className={styles.error} role="alert">{chatError}</p>
                   )}
                   <section className={styles.chatBody}>
                     <div className={styles.messageArea} aria-busy={loadingHistory}>
@@ -884,18 +913,14 @@ export default function ChatPage() {
                       {!loadingHistory &&
                           !chatError &&
                           messages.length === 0 && (
-                              <p className={styles.empty}>
-                                Chưa có tin nhắn
-                              </p>
+                              <p className={styles.empty}>Chưa có tin nhắn</p>
                           )}
                       {messages.map((message) => (
                           <div key={message.localKey} className={`${styles.messageRow} ${message.name === currentUser ? styles.mine : ''}`}>
                             <div className={styles.bubble}>
                               {selected.type === 1 &&
                                   message.name !== currentUser && (
-                                      <strong className={styles.sender}>
-                                        {message.name}
-                                      </strong>
+                                      <strong className={styles.sender}>{message.name}</strong>
                                   )}
                               {renderContent(message)}
                               <small className={styles.messageMeta}>
@@ -911,13 +936,8 @@ export default function ChatPage() {
                           Đang tải ảnh lên... {uploadProgress}%
                         </p>
                     )}
-                    <RichMessageInput
-                          key={conversationKey(selected)}
-                          disabled={loadingHistory}
-                          uploading={uploading}
-                          onSend={handleSend}
-                          onImageSelected={(file) => void handleImageSelected(file)}
-                    />
+                    {uploadingFile && <p className={styles.uploadStatus} role="status">Đang tải file lên...</p>}
+                    <RichMessageInput key={conversationKey(selected)} disabled={loadingHistory} uploading={uploading || uploadingFile} onSend={handleSend} onImageSelected={(file) => void handleImageSelected(file)} onFileSelected={(file) => void handleFileSelected(file)}/>
                   </section>
                 </>
             )}
