@@ -1,7 +1,6 @@
-/// <reference types="vite/client" />
-
-// Khai báo kiểu cho biến môi trường Firebase
 interface ImportMetaEnv {
+  readonly VITE_CLOUDINARY_CLOUD_NAME?: string
+  readonly VITE_CLOUDINARY_FILE_PRESET?: string
   readonly VITE_FIREBASE_API_KEY?: string
   readonly VITE_FIREBASE_AUTH_DOMAIN?: string
   readonly VITE_FIREBASE_PROJECT_ID?: string

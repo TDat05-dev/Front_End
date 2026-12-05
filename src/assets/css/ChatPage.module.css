@@ -600,4 +600,38 @@
   object-fit: contain;
 }
 
+.fileMessage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 320px;
+  padding: 6px 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.fileMessage > i {
+  flex-shrink: 0;
+  color: #0068ff;
+  font-size: 22px;
+}
+.fileMessage:hover strong {
+  text-decoration: underline;
+}
+
+.fileDetails {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.fileDetails strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.fileDetails small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
 /*# sourceMappingURL=ChatPage.module.css.map */

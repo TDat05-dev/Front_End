@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { IMAGE_ACCEPT } from '../services/imageUpload'
+import { FILE_ACCEPT } from '../services/fileUpload'
 import { STICKERS } from '../data/stickers'
 import styles from '../assets/css/ChatPage.module.scss'
 
@@ -9,12 +10,14 @@ type Props = {
   // Component chỉ lo chọn file; upload + gửi tin do ChatPage xử lý (tách trách nhiệm UI / nghiệp vụ).
   onImageSelected?: (file: File) => void
   onStickerSelected?: (id: string) => void
+  onFileSelected?: (file: File) => void
 }
 
-export default function ChatComposerTools({ disabled, uploading = false, onImageSelected, onStickerSelected }: Props) {
+export default function ChatComposerTools({ disabled, uploading = false, onImageSelected, onStickerSelected, onFileSelected }: Props) {
   const [panel, setPanel] = useState<'attachments' | 'stickers' | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const attachmentButtonRef = useRef<HTMLButtonElement>(null)
   const stickerButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -53,9 +56,16 @@ export default function ChatComposerTools({ disabled, uploading = false, onImage
     if (file) onImageSelected?.(file)
   }
 
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file) onFileSelected?.(file)
+  }
+
   return (
     <div className={styles.composerTools} ref={containerRef}>
       <input ref={imageInputRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={handleImageChange} />
+      <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} hidden onChange={handleFileChange} />
       <button
         ref={attachmentButtonRef}
         type="button"
@@ -90,7 +100,10 @@ export default function ChatComposerTools({ disabled, uploading = false, onImage
             <i className="fa-regular fa-image" aria-hidden="true" />
             <span>Hình ảnh</span>
           </button>
-          <button type="button" className={styles.attachmentOption}>
+          <button type="button" className={styles.attachmentOption} disabled={disabled || uploading || !onFileSelected} onClick={() => {
+            setPanel(null)
+            fileInputRef.current?.click()
+          }}>
             <i className="fa-regular fa-file-lines" aria-hidden="true" />
             <span>File</span>
           </button>
