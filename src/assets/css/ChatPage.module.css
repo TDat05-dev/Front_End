@@ -634,4 +634,58 @@
   font-size: 12px;
 }
 
+.headerInfo .statusOnline {
+  color: #12b76a;
+}
+
+.linkPreview {
+  display: block;
+  width: 360px;
+  max-width: 100%;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  text-decoration: none;
+}
+.linkPreview:hover strong {
+  text-decoration: underline;
+}
+
+.linkPreviewImage {
+  display: block;
+  width: 100%;
+  max-height: 190px;
+  object-fit: cover;
+}
+.linkPreviewImage[hidden] {
+  display: none;
+}
+
+.linkPreviewDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.linkPreviewDetails small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.linkPreviewDetails strong {
+  font-size: 14px;
+}
+.linkPreviewDetails > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 /*# sourceMappingURL=ChatPage.module.css.map */

@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import NavBar from '../../components/NavBar'
 import RichMessageInput from '../../components/RichMessageInput'
+import LinkPreview from '../../components/LinkPreview'
 import { findSticker } from '../../data/stickers'
 import { parseRichMessage } from '../../utils/richMessage'
 import { auth } from '../../auth/auth'
@@ -588,7 +589,6 @@ export default function ChatPage() {
     }, 800)
   }
 
-  // Dùng chung cho tin nhắn text và tin nhắn ảnh (mes là JSON string). Trả về false nếu gửi thất bại.
   function sendMessage(contact: Contact, mes: string): boolean {
     const me = auth.user
     if (!auth.isAuthenticated || !me) return false
@@ -680,7 +680,6 @@ export default function ChatPage() {
         if (mountedRef.current) setUploadProgress(percent)
       })
       if (!mountedRef.current) return
-      // Đăng xuất / đổi tài khoản trong lúc upload thì không gửi nữa.
       if (auth.user !== me) return
       if (!sendMessage(contact, buildImageMessage(image))) {
         setChatError('Upload ảnh xong nhưng không gửi được tin nhắn. Hãy thử lại.')
@@ -923,6 +922,7 @@ export default function ChatPage() {
                                       <strong className={styles.sender}>{message.name}</strong>
                                   )}
                               {renderContent(message)}
+                              <LinkPreview content={message.mes} />
                               <small className={styles.messageMeta}>
                                 {message.pending ? 'Chờ xác nhận từ máy chủ' : message.createAt ?? ''}
                               </small>
