@@ -5,6 +5,7 @@ export interface Profile {
   birthday: string
   gender: Gender
   bio: string
+  avatar: string
 }
 
 export const DISPLAY_NAME_MAX_LENGTH = 50
@@ -15,7 +16,23 @@ const GENDERS: Gender[] = ['male', 'female', 'other', '']
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 function defaultProfile(username: string): Profile {
-  return { displayName: username, birthday: '', gender: '', bio: '' }
+  return { displayName: username, birthday: '', gender: '', bio: '', avatar: '' }
+}
+
+export function isValidAvatarUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME?.trim()
+  if (!cloudName) return false
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === 'res.cloudinary.com' &&
+      url.pathname.startsWith(`/${cloudName}/image/upload/`)
+    )
+  } catch {
+    return false
+  }
 }
 
 export function getProfile(username: string): Profile {
@@ -36,6 +53,7 @@ export function getProfile(username: string): Profile {
       birthday: typeof saved.birthday === 'string' && DATE_PATTERN.test(saved.birthday) ? saved.birthday : '',
       gender: GENDERS.includes(saved.gender as Gender) ? (saved.gender as Gender) : '',
       bio: typeof saved.bio === 'string' ? saved.bio.slice(0, BIO_MAX_LENGTH) : '',
+      avatar: isValidAvatarUrl(saved.avatar) ? saved.avatar : '',
     }
   } catch {
     return fallback
