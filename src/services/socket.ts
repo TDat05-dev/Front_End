@@ -234,6 +234,13 @@ export function on(event: string, listener: Listener) {
   }
 }
 
+export function sendLive(event: string, data: object) {
+  if (!auth.isAuthenticated || !socket || socket.readyState !== WebSocket.OPEN || reLoggingIn) {
+    throw new Error('Kết nối chưa sẵn sàng. Hãy thử lại')
+  }
+  socket.send(JSON.stringify({ action: 'onchat', data: { event, data } }))
+}
+
 export function request<T = unknown>(event: string, data: object = {}, responseEvent = event) {
   return new Promise<SocketResponse<T>>((resolve, reject) => {
     const timer = setTimeout(() => {

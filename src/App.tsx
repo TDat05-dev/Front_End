@@ -6,11 +6,13 @@ import ChatPage from "./pages/Chat/ChatPage.tsx";
 import SettingsPage from './pages/Settings/SettingsPage'
 import Protected from './components/Protected'
 import ConnectionBanner from './components/ConnectionBanner'
+import AudioCallProvider from './components/AudioCallProvider'
 import './App.css'
 
 function App() {
   return (
       <BrowserRouter>
+        <AudioCallProvider>
         <ConnectionBanner />
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
@@ -22,6 +24,7 @@ function App() {
           {/* Đường dẫn không tồn tại → quay về trang đăng nhập */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </AudioCallProvider>
       </BrowserRouter>
   )
 }

@@ -2,6 +2,8 @@ import {useEffect, useRef, useState} from 'react'
 import NavBar from '../../components/NavBar'
 import RichMessageInput from '../../components/RichMessageInput'
 import LinkPreview from '../../components/LinkPreview'
+import { useAudioCall } from '../../components/AudioCallProvider'
+import { readCallSignal } from '../../utils/callSignal'
 import { findSticker } from '../../data/stickers'
 import { parseRichMessage } from '../../utils/richMessage'
 import { auth } from '../../auth/auth'
@@ -65,6 +67,7 @@ function roomMessages(data: unknown): unknown[] | null {
 
 function parseMessage(value: unknown): Message | null {
   if (!isRecord(value)) return null
+  if (typeof value.mes === 'string' && readCallSignal(value.mes)) return null
 
   const type = Number(value.type)
 
@@ -137,6 +140,7 @@ function getErrorMessage(error: unknown) {
 }
 
 export default function ChatPage() {
+  const { startCall, busy: calling } = useAudioCall()
   const [contacts, setContacts] = useState<Contact[]>([])
   const [selected, setSelected] = useState<Contact | null>(null)
   const [messages, setMessages] = useState<DisplayMessage[]>([])
@@ -810,8 +814,6 @@ export default function ChatPage() {
         </a>
     )
   }
-
-  // Chỉ hỏi trạng thái của chat 1-1 (API CHECK_USER_ONLINE không áp dụng cho nhóm).
   const online = useOnlineStatus(
       contacts.filter((contact) => contact.type === 0).map((contact) => contact.name),
       selected?.type === 0 ? selected.name : null,
@@ -938,6 +940,11 @@ export default function ChatPage() {
                       </div>
                     </div>
                     <div className={styles.headerActions}>
+                      {selected.type === 0 && (
+                        <button type="button" className={styles.iconButton} aria-label="Gọi audio" disabled={calling} onClick={() => startCall(selected.name)}>
+                          <i className="fa-solid fa-phone" aria-hidden="true" />
+                        </button>
+                      )}
                       <button
                           type="button"
                           className={`${styles.iconButton} ${showInfo ? styles.iconButtonActive : ''}`}
