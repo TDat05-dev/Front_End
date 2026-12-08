@@ -1,0 +1,40 @@
+.panel {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2000;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 24px;
+  box-sizing: border-box;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: white;
+  color: #222;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1333333333);
+  text-align: center;
+}
+.panel h3 {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.panel button {
+  padding: 10px 14px;
+  border: none;
+  border-radius: 6px;
+  background: #0068ff;
+  color: white;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.actions .end {
+  background: #e53935;
+}
+
+/*# sourceMappingURL=AudioCall.module.css.map */
