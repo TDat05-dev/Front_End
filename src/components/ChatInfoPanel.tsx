@@ -5,6 +5,8 @@ import type { Contact } from '../data/contacts'
 import { getRoomInfo, leaveRoom } from '../services/rooms'
 import InviteMemberPopup from './InviteMemberPopup'
 import ChatArchive, { type ArchiveMessage } from './ChatArchive'
+import MessageSearch from './MessageSearch'
+import type { SearchMessage } from '../utils/messageSearch'
 
 const AVATAR_COLORS = ['#0068ff', '#12b76a', '#f79009', '#ee46bc', '#7a5af8', '#06aed4']
 
@@ -16,6 +18,7 @@ interface ChatInfoPanelProps {
   onKick?: (user: string) => boolean
   onClose: () => void
   onLeft: () => void
+  onSearchSelect: (message: SearchMessage) => void
 }
 
 type SectionKey = 'members'
@@ -45,7 +48,7 @@ function Section({ title, icon, open, onToggle, children }: {
   )
 }
 
-export default function ChatInfoPanel({ contact, online, messages, suggestions = [], onKick, onClose, onLeft }: ChatInfoPanelProps) {
+export default function ChatInfoPanel({ contact, online, messages, suggestions = [], onKick, onClose, onLeft, onSearchSelect }: ChatInfoPanelProps) {
   const me = auth.user ?? ''
   const isGroup = contact.type === 1
   const [open, setOpen] = useState<Record<SectionKey, boolean>>({ members: true })
@@ -54,6 +57,7 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
   const [confirming, setConfirming] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [showInvite, setShowInvite] = useState(false)
+  const [showSearch, setShowSearch] = useState(false)
   const [confirmKick, setConfirmKick] = useState<string | null>(null)
 
   const handleKick = (user: string) => {
@@ -109,6 +113,8 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
     ? room ? `${room.members.length} thành viên` : 'Nhóm'
     : online === undefined ? 'Chat cá nhân' : online ? 'Đang hoạt động' : 'Không hoạt động'
 
+  if (showSearch) return <MessageSearch contact={contact} messages={messages} onClose={() => setShowSearch(false)} onSelect={onSearchSelect} />
+
   return (
     <aside className={styles.panel} aria-label="Thông tin hội thoại">
       <header className={styles.header}>
@@ -129,7 +135,7 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
         </div>
 
         <div className={styles.actions}>
-          <button type="button" className={styles.action}>
+          <button type="button" className={styles.action} onClick={() => setShowSearch(true)}>
             <span className={styles.actionIcon}>
               <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
             </span>

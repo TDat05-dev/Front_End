@@ -4,6 +4,7 @@ import RichMessageInput from '../../components/RichMessageInput'
 import LinkPreview from '../../components/LinkPreview'
 import { useAudioCall } from '../../components/AudioCallProvider'
 import { readCallSignal } from '../../utils/callSignal'
+import { searchMessageKey, type SearchMessage } from '../../utils/messageSearch'
 import { findSticker } from '../../data/stickers'
 import { parseRichMessage } from '../../utils/richMessage'
 import { auth } from '../../auth/auth'
@@ -146,6 +147,9 @@ export default function ChatPage() {
   const [contacts, setContacts] = useState<Contact[]>([])
   const [selected, setSelected] = useState<Contact | null>(null)
   const [messages, setMessages] = useState<DisplayMessage[]>([])
+  const [searchTarget, setSearchTarget] = useState<{ key: string } | null>(null)
+  const messageElementsRef = useRef(new Map<string, HTMLDivElement>())
+  const searchScrollRef = useRef(false)
   const [keyword, setKeyword] = useState('')
   const [conversationFilter, setConversationFilter] = useState<'all' | 'unread'>('all')
   const [loadingList, setLoadingList] = useState(true)
@@ -354,10 +358,29 @@ export default function ChatPage() {
     }
   }, [])
   useEffect(() => {
+    if (searchTarget && searchScrollRef.current) {
+      messageElementsRef.current.get(searchTarget.key)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      searchScrollRef.current = false
+      return
+    }
     endRef.current?.scrollIntoView({
       block: 'end',
     })
-  }, [messages])
+  }, [messages, searchTarget])
+
+  function showSearchMessage(message: SearchMessage) {
+    const contact = selectedRef.current
+    if (!contact || !belongsTo(message, contact, currentUser)) return
+    const key = searchMessageKey(message)
+    searchScrollRef.current = true
+    setMessages((previous) => previous.some((item) => searchMessageKey(item) === key)
+      ? previous
+      : [...previous, toDisplay(message)].sort((a, b) =>
+        (a.createAt ?? '').localeCompare(b.createAt ?? '') || (a.id ?? 0) - (b.id ?? 0),
+      ))
+    setSearchTarget({ key })
+    if (window.innerWidth <= 1100) setShowInfo(false)
+  }
 
   async function loadContacts(
       isIgnored: () => boolean = () => !mountedRef.current,
@@ -510,6 +533,8 @@ export default function ChatPage() {
   async function openConversation(contact: Contact) {
     if (historyBusyRef.current) return
     historyBusyRef.current = true
+    searchScrollRef.current = false
+    setSearchTarget(null)
     readableConversationRef.current = null
 
     const sameConversation = selectedRef.current !== null && conversationKey(selectedRef.current) === conversationKey(contact)
@@ -1008,13 +1033,61 @@ export default function ChatPage() {
                           )}
                       {messages.map((message) => {
                         const event = parseMemberEvent(message.mes)
-                        if (event) {
-                          return (
-                              <div key={message.localKey} className={styles.systemRow}>
-                                <span>{memberEventText(event, message.name)}</span>
-                              </div>
-                          )
+                        const key = searchMessageKey(message)
+                        const isSearchTarget = searchTarget?.key === key
+
+                        const setMessageRef = (element: HTMLDivElement | null) => {
+                          if (element) {
+                            messageElementsRef.current.set(key, element)
+                          } else {
+                            messageElementsRef.current.delete(key)
+                          }
                         }
+
+                      if (event) {
+                        return (
+                          <div
+                            key={message.localKey}
+                            ref={setMessageRef}
+                            className={`${styles.systemRow} ${
+                                isSearchTarget ? styles.searchSystemMatch : ''
+                            }`}
+                          >
+                            <span>{memberEventText(event, message.name)}</span>
+                          </div>
+                        )
+                      }
+
+                      return (
+                        <div
+                          key={message.localKey}
+                          ref={setMessageRef}
+                          className={`${styles.messageRow} ${
+                            message.name === currentUser ? styles.mine : ''
+                          } ${isSearchTarget ? styles.searchMatch : ''}`}
+                        >
+                        <div className={styles.bubble}>
+                            {selected.type === 1 && message.name !== currentUser && (
+                            <strong className={styles.sender}>
+                              {message.name}
+                            </strong>
+                          )}
+
+                        {renderContent(message)}
+
+                        {!parseVideoMessage(message.mes) && (
+                          <LinkPreview content={message.mes} />
+                        )}
+
+                        <small className={styles.messageMeta}>
+                          {message.pending
+                            ? 'Chờ xác nhận từ máy chủ'
+                            : message.createAt ?? ''}
+                        </small>
+                      </div>
+                    </div>
+                    )
+                    })}
                         return (
                           <div key={message.localKey} className={`${styles.messageRow} ${message.name === currentUser ? styles.mine : ''}`}>
                             <div className={styles.bubble}>
@@ -1050,6 +1123,7 @@ export default function ChatPage() {
                   online={selectedOnline}
                   onClose={() => setShowInfo(false)}
                   onLeft={() => leaveConversation(selected)}
+                  onSearchSelect={showSearchMessage}
                   onKick={(user) => sendMessage(selected, buildKickMessage(user))}
               />
           )}
