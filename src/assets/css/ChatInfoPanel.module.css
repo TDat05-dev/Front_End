@@ -269,6 +269,43 @@
   color: #fff;
 }
 
+.kickButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 15px;
+  background: transparent;
+  font-size: 13px;
+  color: var(--color-icon);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+.kickButton:hover {
+  background: rgba(240, 68, 56, 0.1);
+  color: #d92d20;
+}
+.kickButton:focus-visible {
+  opacity: 1;
+}
+
+.member:hover .kickButton,
+.kickConfirm {
+  opacity: 1;
+}
+
+.kickConfirm,
+.kickConfirm:hover {
+  background: #d92d20;
+  font-weight: 500;
+  color: #fff;
+}
+
 .imageGrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import styles from '../assets/css/GroupPopup.module.scss'
-import { request } from '../services/socket'
+import { request, send } from '../services/socket'
+import { auth } from '../auth/auth'
+import { buildJoinMessage } from '../utils/groupMessage'
 
 type Mode = 'create' | 'join'
 
@@ -66,6 +68,7 @@ export default function GroupPopup({ onClose, onDone }: GroupPopupProps) {
       .then((res) => {
         if (res.status !== 'success') throw new Error(text.fail)
         const savedName = res.data?.name ?? roomName
+        if (mode === 'join' && auth.user) send('SEND_CHAT', { type: 'room', to: savedName, mes: buildJoinMessage(auth.user) })
         setResult({ name: savedName, members: res.data?.user?.length ?? 1, mode })
         setName('')
         onDone(savedName)
