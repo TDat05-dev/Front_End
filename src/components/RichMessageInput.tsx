@@ -10,6 +10,7 @@ type Props = {
   onSend: (content: string) => boolean
   onImageSelected: (file: File) => void
   onFileSelected: (file: File) => void
+  onVideoSelected?: (file: File) => void
 }
 
 function readParts(editor: HTMLDivElement): MessagePart[] {
@@ -44,7 +45,7 @@ function readParts(editor: HTMLDivElement): MessagePart[] {
   return parts
 }
 
-export default function RichMessageInput({ disabled, uploading, onSend, onImageSelected, onFileSelected }: Props) {
+export default function RichMessageInput({ disabled, uploading, onSend, onImageSelected, onFileSelected, onVideoSelected }: Props) {
   const editorRef = useRef<HTMLDivElement>(null)
   const savedRangeRef = useRef<Range | null>(null)
   const composingRef = useRef(false)
@@ -132,7 +133,7 @@ export default function RichMessageInput({ disabled, uploading, onSend, onImageS
       event.preventDefault()
       submit()
     }}>
-      <ChatComposerTools disabled={disabled} uploading={uploading} onImageSelected={onImageSelected} onFileSelected={onFileSelected} onStickerSelected={insertSticker} />
+      <ChatComposerTools disabled={disabled} uploading={uploading} onImageSelected={onImageSelected} onFileSelected={onFileSelected} onVideoSelected={onVideoSelected} onStickerSelected={insertSticker} />
       <div className={styles.richInputWrapper}>
         <div
           ref={editorRef}

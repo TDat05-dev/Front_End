@@ -11,8 +11,9 @@ import { getAddedContacts } from '../../data/addedContacts'
 import ChatInfoPanel from '../../components/ChatInfoPanel'
 import { hasMember, roomInfo } from '../../services/rooms'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
-import { isFirebaseConfigured } from '../../services/firebase'
-import { uploadImage, validateImage } from '../../services/imageUpload'
+import { uploadImage } from '../../services/imageUpload'
+import { uploadVideo } from '../../services/videoUpload'
+import { buildVideoMessage, parseVideoMessage } from '../../utils/videoMessage'
 import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
 import { uploadFile } from '../../services/fileUpload'
 import { buildFileMessage, parseFileMessage, formatFileSize } from '../../utils/fileMessage'
@@ -125,6 +126,7 @@ function previewText(mes: string) {
   const file = parseFileMessage(mes)
   if (file) return `[File] ${file.name}`
   if (parseImageMessage(mes)) return '[Hình ảnh]'
+  if (parseVideoMessage(mes)) return '[Video]'
   const parts = parseRichMessage(mes)
   return parts ? parts.map((part) => part.type === 'text' ? part.text : '[Sticker]').join('') : mes
 }
@@ -156,10 +158,12 @@ export default function ChatPage() {
   const [chatError, setChatError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [showInfo, setShowInfo] = useState(() => window.innerWidth > 1100)
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [uploadingVideo, setUploadingVideo] = useState(false)
   const [uploadingFile, setUploadingFile] = useState(false)
   const [joiningRoom, setJoiningRoom] = useState<string | null>(null)
   const fileUploadBusyRef = useRef(false)
+  const mediaUploadBusyRef = useRef(false)
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({})
   const previewVersionsRef = useRef<Record<string, number>>({})
@@ -170,7 +174,7 @@ export default function ChatPage() {
   const mountedRef = useRef(false)
   const endRef = useRef<HTMLDivElement>(null)
   const currentUser = auth.user ?? ''
-  const uploading = uploadProgress !== null
+  const uploading = uploadingImage || uploadingVideo
 
   function updateLivePreview(contact: Contact, message: Message) {
     const key = conversationKey(contact)
@@ -664,33 +668,44 @@ export default function ChatPage() {
   async function handleImageSelected(file: File) {
     const contact = selectedRef.current
     const me = auth.user
-    if (!contact || !me || uploading) return
+    if (!contact || !me || !auth.isAuthenticated || uploading || fileUploadBusyRef.current || mediaUploadBusyRef.current) return
 
-    if (!isFirebaseConfigured) {
-      setChatError('Chưa cấu hình Firebase nên chưa gửi được ảnh. Hãy tạo file .env.local (xem .env.example).')
-      return
-    }
-    const invalid = validateImage(file)
-    if (invalid) {
-      setChatError(invalid)
-      return
-    }
-
+    mediaUploadBusyRef.current = true
+    setUploadingImage(true)
     setChatError(null)
-    setUploadProgress(0)
     try {
-      const image = await uploadImage(file, me, (percent) => {
-        if (mountedRef.current) setUploadProgress(percent)
-      })
-      if (!mountedRef.current) return
-      if (auth.user !== me) return
+      const image = await uploadImage(file)
+      if (!mountedRef.current || auth.user !== me || !auth.isAuthenticated) return
       if (!sendMessage(contact, buildImageMessage(image))) {
-        setChatError('Upload ảnh xong nhưng không gửi được tin nhắn. Hãy thử lại.')
+        setChatError('Ảnh đã tải lên nhưng chưa gửi được tin nhắn')
       }
     } catch (error: unknown) {
-      if (mountedRef.current) setChatError(getErrorMessage(error))
+      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error))
     } finally {
-      if (mountedRef.current) setUploadProgress(null)
+      mediaUploadBusyRef.current = false
+      if (mountedRef.current) setUploadingImage(false)
+    }
+  }
+
+  async function handleVideoSelected(file: File) {
+    const contact = selectedRef.current
+    const me = auth.user
+    if (!contact || !me || !auth.isAuthenticated || uploading || fileUploadBusyRef.current || mediaUploadBusyRef.current) return
+
+    mediaUploadBusyRef.current = true
+    setUploadingVideo(true)
+    setChatError(null)
+    try {
+      const video = await uploadVideo(file)
+      if (!mountedRef.current || auth.user !== me || !auth.isAuthenticated) return
+      if (!sendMessage(contact, buildVideoMessage(video))) {
+        setChatError('Video đã tải lên nhưng chưa gửi được tin nhắn')
+      }
+    } catch (error: unknown) {
+      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error))
+    } finally {
+      mediaUploadBusyRef.current = false
+      if (mountedRef.current) setUploadingVideo(false)
     }
   }
 
@@ -767,6 +782,14 @@ export default function ChatPage() {
           </span>
           <i className="fa-solid fa-circle-arrow-down" aria-hidden="true" />
         </a>
+      )
+    }
+    const video = parseVideoMessage(message.mes)
+    if (video) {
+      return (
+          <video className={styles.messageVideo} src={video.url} controls preload="metadata" playsInline title={video.name}>
+            <a href={video.url} target="_blank" rel="noopener noreferrer">Mở video</a>
+          </video>
       )
     }
     const parts = parseRichMessage(message.mes)
@@ -965,7 +988,7 @@ export default function ChatPage() {
                                       <strong className={styles.sender}>{message.name}</strong>
                                   )}
                               {renderContent(message)}
-                              <LinkPreview content={message.mes} />
+                              {!parseVideoMessage(message.mes) && <LinkPreview content={message.mes} />}
                               <small className={styles.messageMeta}>
                                 {message.pending ? 'Chờ xác nhận từ máy chủ' : message.createAt ?? ''}
                               </small>
@@ -974,13 +997,10 @@ export default function ChatPage() {
                       ))}
                       <div ref={endRef} />
                     </div>
-                    {uploading && (
-                        <p className={styles.uploadStatus} role="status">
-                          Đang tải ảnh lên... {uploadProgress}%
-                        </p>
-                    )}
+                    {uploadingImage && <p className={styles.uploadStatus} role="status">Đang tải ảnh lên...</p>}
+                    {uploadingVideo && <p className={styles.uploadStatus} role="status">Đang tải video lên...</p>}
                     {uploadingFile && <p className={styles.uploadStatus} role="status">Đang tải file lên...</p>}
-                    <RichMessageInput key={conversationKey(selected)} disabled={loadingHistory} uploading={uploading || uploadingFile} onSend={handleSend} onImageSelected={(file) => void handleImageSelected(file)} onFileSelected={(file) => void handleFileSelected(file)}/>
+                    <RichMessageInput key={conversationKey(selected)} disabled={loadingHistory} uploading={uploading || uploadingFile} onSend={handleSend} onImageSelected={(file) => void handleImageSelected(file)} onFileSelected={(file) => void handleFileSelected(file)} onVideoSelected={(file) => void handleVideoSelected(file)}/>
                   </section>
                 </>
             )}
