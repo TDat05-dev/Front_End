@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { IMAGE_ACCEPT } from '../services/imageUpload'
 import { FILE_ACCEPT } from '../services/fileUpload'
+import { VIDEO_ACCEPT } from '../services/videoUpload'
 import { STICKERS } from '../data/stickers'
 import styles from '../assets/css/ChatPage.module.scss'
 
@@ -11,13 +12,15 @@ type Props = {
   onImageSelected?: (file: File) => void
   onStickerSelected?: (id: string) => void
   onFileSelected?: (file: File) => void
+  onVideoSelected?: (file: File) => void
 }
 
-export default function ChatComposerTools({ disabled, uploading = false, onImageSelected, onStickerSelected, onFileSelected }: Props) {
+export default function ChatComposerTools({ disabled, uploading = false, onImageSelected, onStickerSelected, onFileSelected, onVideoSelected }: Props) {
   const [panel, setPanel] = useState<'attachments' | 'stickers' | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
   const attachmentButtonRef = useRef<HTMLButtonElement>(null)
   const stickerButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -62,10 +65,17 @@ export default function ChatComposerTools({ disabled, uploading = false, onImage
     if (file) onFileSelected?.(file)
   }
 
+  function handleVideoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file) onVideoSelected?.(file)
+  }
+
   return (
     <div className={styles.composerTools} ref={containerRef}>
       <input ref={imageInputRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={handleImageChange} />
       <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} hidden onChange={handleFileChange} />
+      <input ref={videoInputRef} type="file" accept={VIDEO_ACCEPT} hidden onChange={handleVideoChange} />
       <button
         ref={attachmentButtonRef}
         type="button"
@@ -106,6 +116,13 @@ export default function ChatComposerTools({ disabled, uploading = false, onImage
           }}>
             <i className="fa-regular fa-file-lines" aria-hidden="true" />
             <span>File</span>
+          </button>
+          <button type="button" className={styles.attachmentOption} disabled={disabled || uploading || !onVideoSelected} onClick={() => {
+            setPanel(null)
+            videoInputRef.current?.click()
+          }}>
+            <i className="fa-solid fa-video" aria-hidden="true" />
+            <span>Video</span>
           </button>
         </div>
       )}
