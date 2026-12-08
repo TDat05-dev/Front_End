@@ -1,4 +1,5 @@
 import { auth, clearAuth, saveAuth } from '../auth/auth'
+import { readCallSignal } from '../utils/callSignal'
 
 const SOCKET_URL = 'wss://chat.longapp.io.vn/chat/chat'
 const RETRY_BASE_DELAY = 2000
@@ -79,7 +80,13 @@ export function connect() {
     } catch {
       return
     }
-    if (import.meta.env.DEV) console.log('[socket]', res)
+    if (import.meta.env.DEV) {
+      const payload = res.data as { mes?: unknown } | undefined
+      const call = typeof payload?.mes === 'string' ? readCallSignal(payload.mes) : null
+      console.log('[socket]', call
+        ? { event: res.event, status: res.status, callId: call.id, action: call.action }
+        : res)
+    }
     updateAuth(res)
     listeners.get(res.event)?.forEach((listener) => listener(res))
   }
