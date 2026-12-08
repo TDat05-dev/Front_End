@@ -13,6 +13,7 @@ interface ChatInfoPanelProps {
   online?: boolean
   messages: ArchiveMessage[]
   suggestions?: string[]
+  onKick?: (user: string) => boolean
   onClose: () => void
   onLeft: () => void
 }
@@ -44,7 +45,7 @@ function Section({ title, icon, open, onToggle, children }: {
   )
 }
 
-export default function ChatInfoPanel({ contact, online, messages, suggestions = [], onClose, onLeft }: ChatInfoPanelProps) {
+export default function ChatInfoPanel({ contact, online, messages, suggestions = [], onKick, onClose, onLeft }: ChatInfoPanelProps) {
   const me = auth.user ?? ''
   const isGroup = contact.type === 1
   const [open, setOpen] = useState<Record<SectionKey, boolean>>({ members: true })
@@ -53,6 +54,20 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
   const [confirming, setConfirming] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [showInvite, setShowInvite] = useState(false)
+  const [confirmKick, setConfirmKick] = useState<string | null>(null)
+
+  const handleKick = (user: string) => {
+    if (confirmKick !== user) {
+      setConfirmKick(user)
+      return
+    }
+    setConfirmKick(null)
+    if (!onKick || !onKick(user)) {
+      setRoomError(`Không xóa được ${user} khỏi nhóm`)
+      return
+    }
+    setRoom((prev) => (prev ? { ...prev, members: prev.members.filter((member) => member !== user) } : prev))
+  }
 
   useEffect(() => {
     if (!isGroup) return
@@ -160,6 +175,17 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
                       {member.toLowerCase() === me.toLowerCase() && <span className={styles.muted}> (Bạn)</span>}
                     </span>
                     {member === room.owner && <span className={styles.ownerBadge}>Trưởng nhóm</span>}
+                    {isOwner && member !== room.owner && onKick && (
+                      <button
+                        type="button"
+                        className={`${styles.kickButton} ${confirmKick === member ? styles.kickConfirm : ''}`}
+                        onClick={() => handleKick(member)}
+                        aria-label={`Xóa ${member} khỏi nhóm`}
+                        title={confirmKick === member ? 'Bấm lần nữa để xác nhận' : 'Xóa khỏi nhóm'}
+                      >
+                        {confirmKick === member ? 'Xác nhận' : <i className="fa-solid fa-user-xmark" aria-hidden="true" />}
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

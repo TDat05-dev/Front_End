@@ -12,7 +12,7 @@ import type { Contact } from '../../data/contacts'
 import { getAddedContacts } from '../../data/addedContacts'
 import ChatInfoPanel from '../../components/ChatInfoPanel'
 import { requestMessageHistory } from '../../services/chatHistory'
-import { hasMember, roomInfo } from '../../services/rooms'
+import { getRoomInfo, hasMember, isKicked, leaveIfKicked, leaveRoom, roomInfo } from '../../services/rooms'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { uploadImage } from '../../services/imageUpload'
 import { uploadVideo } from '../../services/videoUpload'
@@ -20,7 +20,7 @@ import { buildVideoMessage, parseVideoMessage } from '../../utils/videoMessage'
 import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
 import { uploadFile } from '../../services/fileUpload'
 import { buildFileMessage, parseFileMessage, formatFileSize } from '../../utils/fileMessage'
-import { parseInviteMessage } from '../../utils/groupMessage'
+import { buildJoinMessage, buildKickMessage, memberEventText, parseInviteMessage, parseMemberEvent } from '../../utils/groupMessage'
 import styles from '../../assets/css/ChatPage.module.scss'
 
 type Message = {
@@ -127,6 +127,8 @@ function latestMessage(messages: Message[]): Message | undefined {
 function previewText(mes: string) {
   const invite = parseInviteMessage(mes)
   if (invite) return `[Lời mời] ${invite.room}`
+  const event = parseMemberEvent(mes)
+  if (event) return event.kind === 'kick' ? `${event.user} đã bị mời ra khỏi nhóm` : `${event.user} đã tham gia nhóm`
   const file = parseFileMessage(mes)
   if (file) return `[File] ${file.name}`
   if (parseImageMessage(mes)) return '[Hình ảnh]'
@@ -151,6 +153,7 @@ export default function ChatPage() {
   const [listError, setListError] = useState<string | null>(null)
   const [chatError, setChatError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [kickNotice, setKickNotice] = useState<string | null>(null)
   const [showInfo, setShowInfo] = useState(() => window.innerWidth > 1100)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [uploadingVideo, setUploadingVideo] = useState(false)
@@ -216,6 +219,23 @@ export default function ChatPage() {
 
   useEffect(() => {
     mountedRef.current = true
+    const handleKicked = async (room: string, me: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      const info = await getRoomInfo(room).catch(() => null)
+      if (!info || !isKicked(info, me)) return
+      await leaveRoom(room).catch(() => undefined)
+      if (!mountedRef.current) return
+      const key = conversationKey({ name: room, type: 1 })
+      setContacts((previous) => previous.filter((item) => conversationKey(item) !== key))
+      const active = selectedRef.current
+      if (active && conversationKey(active) === key) {
+        selectedRef.current = null
+        readableConversationRef.current = null
+        setSelected(null)
+        setMessages([])
+      }
+      setKickNotice(`Bạn đã bị mời ra khỏi nhóm ${room}`)
+    }
     const offMessage = on('SEND_CHAT', (response) => {
       if (!mountedRef.current) return
       if (response.status !== 'success') {
@@ -229,6 +249,11 @@ export default function ChatPage() {
       if (message.type === 0) {
         if (message.name !== me && message.to !== me) return
         if (message.name === me && message.to === me) return
+      }
+      const memberEvent = message.type === 1 ? parseMemberEvent(message.mes) : null
+      if (memberEvent?.kind === 'kick' && memberEvent.user.toLowerCase() === me.toLowerCase()) {
+        void handleKicked(message.to, me)
+        return
       }
       const contactName = message.type === 1 || message.name === me ? message.to : message.name
       const contact: Contact = {
@@ -444,7 +469,7 @@ export default function ChatPage() {
         if (isIgnored() || auth.user !== me) return
         if (roomResponse?.status !== 'success') continue
         const info = roomInfo(roomResponse.data)
-        if (info && !hasMember(info.members, me)) continue
+        if (info && (leaveIfKicked(room.name, info, me) || !hasMember(info.members, me))) continue
         const rawRoom = roomMessages(roomResponse.data)
         if (!rawRoom) {
           verified.push(room)
@@ -733,6 +758,7 @@ export default function ChatPage() {
       if (!mountedRef.current) return
       const contact: Contact = { name: room, type: 1, actionTime: '' }
       setContacts((previous) => [contact, ...previous.filter((item) => conversationKey(item) !== conversationKey(contact))])
+      if (auth.user) sendMessage(contact, buildJoinMessage(auth.user))
       void openConversation(contact)
     } catch (error: unknown) {
       if (mountedRef.current) setChatError(getErrorMessage(error))
@@ -862,6 +888,11 @@ export default function ChatPage() {
                     Đang tải hội thoại...
                   </p>
               )}
+              {kickNotice && (
+                  <p className={styles.notice} role="status" onClick={() => setKickNotice(null)}>
+                    {kickNotice}
+                  </p>
+              )}
               {listError && (
                   <p className={styles.error} role="alert">
                     {listError}
@@ -975,7 +1006,16 @@ export default function ChatPage() {
                           messages.length === 0 && (
                               <p className={styles.empty}>Chưa có tin nhắn</p>
                           )}
-                      {messages.map((message) => (
+                      {messages.map((message) => {
+                        const event = parseMemberEvent(message.mes)
+                        if (event) {
+                          return (
+                              <div key={message.localKey} className={styles.systemRow}>
+                                <span>{memberEventText(event, message.name)}</span>
+                              </div>
+                          )
+                        }
+                        return (
                           <div key={message.localKey} className={`${styles.messageRow} ${message.name === currentUser ? styles.mine : ''}`}>
                             <div className={styles.bubble}>
                               {selected.type === 1 &&
@@ -989,7 +1029,8 @@ export default function ChatPage() {
                               </small>
                             </div>
                           </div>
-                      ))}
+                        )
+                      })}
                       <div ref={endRef} />
                     </div>
                     {uploadingImage && <p className={styles.uploadStatus} role="status">Đang tải ảnh lên...</p>}
@@ -1009,6 +1050,7 @@ export default function ChatPage() {
                   online={selectedOnline}
                   onClose={() => setShowInfo(false)}
                   onLeft={() => leaveConversation(selected)}
+                  onKick={(user) => sendMessage(selected, buildKickMessage(user))}
               />
           )}
         </div>
