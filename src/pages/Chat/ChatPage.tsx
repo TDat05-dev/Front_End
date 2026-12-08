@@ -1088,22 +1088,6 @@ export default function ChatPage() {
                     </div>
                     )
                     })}
-                        return (
-                          <div key={message.localKey} className={`${styles.messageRow} ${message.name === currentUser ? styles.mine : ''}`}>
-                            <div className={styles.bubble}>
-                              {selected.type === 1 &&
-                                  message.name !== currentUser && (
-                                      <strong className={styles.sender}>{message.name}</strong>
-                                  )}
-                              {renderContent(message)}
-                              {!parseVideoMessage(message.mes) && <LinkPreview content={message.mes} />}
-                              <small className={styles.messageMeta}>
-                                {message.pending ? 'Chờ xác nhận từ máy chủ' : message.createAt ?? ''}
-                              </small>
-                            </div>
-                          </div>
-                        )
-                      })}
                       <div ref={endRef} />
                     </div>
                     {uploadingImage && <p className={styles.uploadStatus} role="status">Đang tải ảnh lên...</p>}

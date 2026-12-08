@@ -311,6 +311,21 @@
   color: var(--color-text-muted);
 }
 
+.systemRow {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0;
+}
+.systemRow span {
+  max-width: 80%;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--color-input-bg);
+  font-size: 12px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
 .messageRow {
   display: flex;
   justify-content: flex-start;
