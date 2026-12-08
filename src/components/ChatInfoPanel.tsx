@@ -4,31 +4,20 @@ import { auth } from '../auth/auth'
 import type { Contact } from '../data/contacts'
 import { getRoomInfo, leaveRoom } from '../services/rooms'
 import InviteMemberPopup from './InviteMemberPopup'
+import ChatArchive, { type ArchiveMessage } from './ChatArchive'
 
 const AVATAR_COLORS = ['#0068ff', '#12b76a', '#f79009', '#ee46bc', '#7a5af8', '#06aed4']
-
-export interface SharedImage {
-  url: string
-  name?: string
-}
-
-export interface SharedFile {
-  url: string
-  name: string
-  size?: string
-}
 
 interface ChatInfoPanelProps {
   contact: Contact
   online?: boolean
-  images?: SharedImage[]
-  files?: SharedFile[]
+  messages: ArchiveMessage[]
   suggestions?: string[]
   onClose: () => void
   onLeft: () => void
 }
 
-type SectionKey = 'members' | 'images' | 'files'
+type SectionKey = 'members'
 
 function initials(name: string) {
   const words = name.split(/[_-]+/).filter(Boolean)
@@ -55,10 +44,10 @@ function Section({ title, icon, open, onToggle, children }: {
   )
 }
 
-export default function ChatInfoPanel({ contact, online, images = [], files = [], suggestions = [], onClose, onLeft }: ChatInfoPanelProps) {
+export default function ChatInfoPanel({ contact, online, messages, suggestions = [], onClose, onLeft }: ChatInfoPanelProps) {
   const me = auth.user ?? ''
   const isGroup = contact.type === 1
-  const [open, setOpen] = useState<Record<SectionKey, boolean>>({ members: true, images: true, files: false })
+  const [open, setOpen] = useState<Record<SectionKey, boolean>>({ members: true })
   const [room, setRoom] = useState<{ owner: string; members: string[] } | null>(null)
   const [roomError, setRoomError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -178,37 +167,7 @@ export default function ChatInfoPanel({ contact, online, images = [], files = []
           </Section>
         )}
 
-        <Section title={`Ảnh & Video đã gửi (${images.length})`} icon="fa-regular fa-image" open={open.images} onToggle={() => toggle('images')}>
-          {images.length === 0 ? (
-            <p className={styles.empty}>Chưa có ảnh hoặc video nào</p>
-          ) : (
-            <div className={styles.imageGrid}>
-              {images.map((image) => (
-                <a key={image.url} href={image.url} target="_blank" rel="noreferrer" className={styles.imageItem}>
-                  <img src={image.url} alt={image.name ?? 'Ảnh đã gửi'} loading="lazy" />
-                </a>
-              ))}
-            </div>
-          )}
-        </Section>
-
-        <Section title={`Tài liệu đã chia sẻ (${files.length})`} icon="fa-regular fa-file-lines" open={open.files} onToggle={() => toggle('files')}>
-          {files.length === 0 ? (
-            <p className={styles.empty}>Chưa có tài liệu nào</p>
-          ) : (
-            <ul className={styles.files}>
-              {files.map((file) => (
-                <li key={file.url}>
-                  <a href={file.url} target="_blank" rel="noreferrer" className={styles.file}>
-                    <i className="fa-regular fa-file" aria-hidden="true" />
-                    <span className={styles.fileName}>{file.name}</span>
-                    {file.size && <span className={styles.muted}>{file.size}</span>}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
+        <ChatArchive key={`${contact.type}:${contact.name}`} contact={contact} messages={messages} />
       </div>
       {showInvite && room && (
         <InviteMemberPopup room={contact.name} members={room.members} suggestions={suggestions} onClose={() => setShowInvite(false)} />

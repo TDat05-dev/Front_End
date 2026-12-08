@@ -1,4 +1,5 @@
 import { request } from './socket'
+import { requestHistory } from './chatHistory'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -19,7 +20,7 @@ export function hasMember(members: string[], me: string) {
 }
 
 export async function getRoomInfo(name: string) {
-  const res = await request<unknown>('GET_ROOM_CHAT_MES', { name, page: 1 })
+  const res = await requestHistory('GET_ROOM_CHAT_MES', name)
   if (res.status !== 'success') return null
   return roomInfo(res.data)
 }
