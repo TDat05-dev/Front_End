@@ -331,3 +331,69 @@
     cursor: not-allowed;
   }
 }
+
+.archiveTitle {
+  margin: 16px 20px 12px;
+  font-size: 15px;
+  color: $color-text;
+}
+
+.archiveTabs {
+  display: flex;
+  gap: 8px;
+  padding: 0 20px 12px;
+
+  button {
+    flex: 1;
+    padding: 8px;
+    border: 1px solid $color-border;
+    border-radius: 6px;
+    background: $color-bg;
+    color: $color-text;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: $color-primary;
+      border-color: $color-primary;
+      color: $color-white;
+    }
+  }
+}
+
+.archiveImage {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 6px;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.archiveVideo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 20px;
+  overflow-wrap: anywhere;
+
+  video { width: 100%; }
+  a { color: $color-primary; }
+  small { color: $color-text-muted; }
+}
+
+.archiveMore {
+  display: block;
+  margin: 12px auto;
+  padding: 8px 16px;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background: $color-bg;
+  color: $color-primary;
+  cursor: pointer;
+
+  &:disabled { opacity: 0.6; cursor: default; }
+}

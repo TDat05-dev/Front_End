@@ -9,6 +9,7 @@ import {on, request, send,} from '../../services/socket'
 import type { Contact } from '../../data/contacts'
 import { getAddedContacts } from '../../data/addedContacts'
 import ChatInfoPanel from '../../components/ChatInfoPanel'
+import { requestHistory } from '../../services/chatHistory'
 import { hasMember, roomInfo } from '../../services/rooms'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { uploadImage } from '../../services/imageUpload'
@@ -133,17 +134,6 @@ function previewText(mes: string) {
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Đã xảy ra lỗi'
-}
-
-let historyQueue: Promise<void> = Promise.resolve()
-function requestHistory(event: string, name: string) {
-  const result = historyQueue.then(() => request<unknown>(event, {
-        name,
-        page: 1,
-      }),
-  )
-  historyQueue = result.then(() => undefined, () => undefined)
-  return result
 }
 
 export default function ChatPage() {
@@ -1010,6 +1000,7 @@ export default function ChatPage() {
                   suggestions={contacts.filter((contact) => contact.type === 0).map((contact) => contact.name)}
                   key={conversationKey(selected)}
                   contact={selected}
+                  messages={messages}
                   online={selectedOnline}
                   onClose={() => setShowInfo(false)}
                   onLeft={() => leaveConversation(selected)}
