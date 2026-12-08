@@ -4,6 +4,7 @@ import RichMessageInput from '../../components/RichMessageInput'
 import LinkPreview from '../../components/LinkPreview'
 import { useAudioCall } from '../../components/AudioCallProvider'
 import { readCallSignal } from '../../utils/callSignal'
+import { searchMessageKey, type SearchMessage } from '../../utils/messageSearch'
 import { findSticker } from '../../data/stickers'
 import { parseRichMessage } from '../../utils/richMessage'
 import { auth } from '../../auth/auth'
@@ -144,6 +145,9 @@ export default function ChatPage() {
   const [contacts, setContacts] = useState<Contact[]>([])
   const [selected, setSelected] = useState<Contact | null>(null)
   const [messages, setMessages] = useState<DisplayMessage[]>([])
+  const [searchTarget, setSearchTarget] = useState<{ key: string } | null>(null)
+  const messageElementsRef = useRef(new Map<string, HTMLDivElement>())
+  const searchScrollRef = useRef(false)
   const [keyword, setKeyword] = useState('')
   const [conversationFilter, setConversationFilter] = useState<'all' | 'unread'>('all')
   const [loadingList, setLoadingList] = useState(true)
@@ -329,10 +333,29 @@ export default function ChatPage() {
     }
   }, [])
   useEffect(() => {
+    if (searchTarget && searchScrollRef.current) {
+      messageElementsRef.current.get(searchTarget.key)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      searchScrollRef.current = false
+      return
+    }
     endRef.current?.scrollIntoView({
       block: 'end',
     })
-  }, [messages])
+  }, [messages, searchTarget])
+
+  function showSearchMessage(message: SearchMessage) {
+    const contact = selectedRef.current
+    if (!contact || !belongsTo(message, contact, currentUser)) return
+    const key = searchMessageKey(message)
+    searchScrollRef.current = true
+    setMessages((previous) => previous.some((item) => searchMessageKey(item) === key)
+      ? previous
+      : [...previous, toDisplay(message)].sort((a, b) =>
+        (a.createAt ?? '').localeCompare(b.createAt ?? '') || (a.id ?? 0) - (b.id ?? 0),
+      ))
+    setSearchTarget({ key })
+    if (window.innerWidth <= 1100) setShowInfo(false)
+  }
 
   async function loadContacts(
       isIgnored: () => boolean = () => !mountedRef.current,
@@ -485,6 +508,8 @@ export default function ChatPage() {
   async function openConversation(contact: Contact) {
     if (historyBusyRef.current) return
     historyBusyRef.current = true
+    searchScrollRef.current = false
+    setSearchTarget(null)
     readableConversationRef.current = null
 
     const sameConversation = selectedRef.current !== null && conversationKey(selectedRef.current) === conversationKey(contact)
@@ -976,7 +1001,11 @@ export default function ChatPage() {
                               <p className={styles.empty}>Chưa có tin nhắn</p>
                           )}
                       {messages.map((message) => (
-                          <div key={message.localKey} className={`${styles.messageRow} ${message.name === currentUser ? styles.mine : ''}`}>
+                          <div key={message.localKey} ref={(element) => {
+                            const key = searchMessageKey(message)
+                            if (element) messageElementsRef.current.set(key, element)
+                            else messageElementsRef.current.delete(key)
+                          }} className={`${styles.messageRow} ${message.name === currentUser ? styles.mine : ''} ${searchTarget?.key === searchMessageKey(message) ? styles.searchMatch : ''}`}>
                             <div className={styles.bubble}>
                               {selected.type === 1 &&
                                   message.name !== currentUser && (
@@ -1009,6 +1038,7 @@ export default function ChatPage() {
                   online={selectedOnline}
                   onClose={() => setShowInfo(false)}
                   onLeft={() => leaveConversation(selected)}
+                  onSearchSelect={showSearchMessage}
               />
           )}
         </div>
