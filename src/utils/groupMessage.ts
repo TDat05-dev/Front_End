@@ -19,3 +19,33 @@ export function parseInviteMessage(content: string): InviteMessage | null {
     return null
   }
 }
+
+export type MemberEvent = {
+  kind: 'kick' | 'join'
+  user: string
+}
+
+export function buildKickMessage(user: string) {
+  return JSON.stringify({ app: 'loza', kind: 'kick', user })
+}
+
+export function buildJoinMessage(user: string) {
+  return JSON.stringify({ app: 'loza', kind: 'join', user })
+}
+
+export function parseMemberEvent(content: string): MemberEvent | null {
+  if (!content.startsWith('{') || !content.includes('"loza"')) return null
+  try {
+    const value: unknown = JSON.parse(content)
+    if (typeof value !== 'object' || value === null) return null
+    const data = value as Record<string, unknown>
+    if (data.app !== 'loza' || (data.kind !== 'kick' && data.kind !== 'join') || typeof data.user !== 'string') return null
+    return { kind: data.kind, user: data.user }
+  } catch {
+    return null
+  }
+}
+
+export function memberEventText(event: MemberEvent, sender: string) {
+  return event.kind === 'kick' ? `${sender} đã mời ${event.user} ra khỏi nhóm` : `${event.user} đã tham gia nhóm`
+}
