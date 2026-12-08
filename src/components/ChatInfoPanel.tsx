@@ -3,6 +3,7 @@ import styles from '../assets/css/ChatInfoPanel.module.scss'
 import { auth } from '../auth/auth'
 import type { Contact } from '../data/contacts'
 import { getRoomInfo, leaveRoom } from '../services/rooms'
+import InviteMemberPopup from './InviteMemberPopup'
 
 const AVATAR_COLORS = ['#0068ff', '#12b76a', '#f79009', '#ee46bc', '#7a5af8', '#06aed4']
 
@@ -22,6 +23,7 @@ interface ChatInfoPanelProps {
   online?: boolean
   images?: SharedImage[]
   files?: SharedFile[]
+  suggestions?: string[]
   onClose: () => void
   onLeft: () => void
 }
@@ -53,7 +55,7 @@ function Section({ title, icon, open, onToggle, children }: {
   )
 }
 
-export default function ChatInfoPanel({ contact, online, images = [], files = [], onClose, onLeft }: ChatInfoPanelProps) {
+export default function ChatInfoPanel({ contact, online, images = [], files = [], suggestions = [], onClose, onLeft }: ChatInfoPanelProps) {
   const me = auth.user ?? ''
   const isGroup = contact.type === 1
   const [open, setOpen] = useState<Record<SectionKey, boolean>>({ members: true, images: true, files: false })
@@ -61,6 +63,7 @@ export default function ChatInfoPanel({ contact, online, images = [], files = []
   const [roomError, setRoomError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [showInvite, setShowInvite] = useState(false)
 
   useEffect(() => {
     if (!isGroup) return
@@ -128,6 +131,14 @@ export default function ChatInfoPanel({ contact, online, images = [], files = []
             </span>
             Tìm tin nhắn
           </button>
+          {isGroup && room && isOwner && (
+            <button type="button" className={styles.action} onClick={() => setShowInvite(true)}>
+              <span className={styles.actionIcon}>
+                <i className="fa-solid fa-user-plus" aria-hidden="true" />
+              </span>
+              Mời thành viên
+            </button>
+          )}
           {isGroup && room && !isOwner && (
             <button type="button" className={`${styles.action} ${styles.leaveAction}`} onClick={handleLeave} disabled={leaving}>
               <span className={styles.actionIcon}>
@@ -199,6 +210,9 @@ export default function ChatInfoPanel({ contact, online, images = [], files = []
           )}
         </Section>
       </div>
+      {showInvite && room && (
+        <InviteMemberPopup room={contact.name} members={room.members} suggestions={suggestions} onClose={() => setShowInvite(false)} />
+      )}
     </aside>
   )
 }

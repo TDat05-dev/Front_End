@@ -16,6 +16,7 @@ import { uploadImage, validateImage } from '../../services/imageUpload'
 import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
 import { uploadFile } from '../../services/fileUpload'
 import { buildFileMessage, parseFileMessage, formatFileSize } from '../../utils/fileMessage'
+import { parseInviteMessage } from '../../utils/groupMessage'
 import styles from '../../assets/css/ChatPage.module.scss'
 
 type Message = {
@@ -119,6 +120,8 @@ function latestMessage(messages: Message[]): Message | undefined {
 }
 
 function previewText(mes: string) {
+  const invite = parseInviteMessage(mes)
+  if (invite) return `[Lời mời] ${invite.room}`
   const file = parseFileMessage(mes)
   if (file) return `[File] ${file.name}`
   if (parseImageMessage(mes)) return '[Hình ảnh]'
@@ -155,6 +158,7 @@ export default function ChatPage() {
   const [showInfo, setShowInfo] = useState(() => window.innerWidth > 1100)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [uploadingFile, setUploadingFile] = useState(false)
+  const [joiningRoom, setJoiningRoom] = useState<string | null>(null)
   const fileUploadBusyRef = useRef(false)
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({})
@@ -712,7 +716,46 @@ export default function ChatPage() {
     }
   }
 
+  async function joinInvitedRoom(room: string) {
+    if (joiningRoom) return
+    setJoiningRoom(room)
+    setChatError(null)
+    try {
+      const res = await request<unknown>('JOIN_ROOM', { name: room })
+      if (res.status !== 'success') throw new Error(res.mes || 'Không vào được nhóm')
+      if (!mountedRef.current) return
+      const contact: Contact = { name: room, type: 1, actionTime: '' }
+      setContacts((previous) => [contact, ...previous.filter((item) => conversationKey(item) !== conversationKey(contact))])
+      void openConversation(contact)
+    } catch (error: unknown) {
+      if (mountedRef.current) setChatError(getErrorMessage(error))
+    } finally {
+      if (mountedRef.current) setJoiningRoom(null)
+    }
+  }
+
   function renderContent(message: DisplayMessage) {
+    const invite = parseInviteMessage(message.mes)
+    if (invite) {
+      const mine = message.name === currentUser
+      const joined = contacts.some((contact) => contact.type === 1 && contact.name.toLowerCase() === invite.room.toLowerCase())
+      return (
+        <div className={styles.inviteCard}>
+          <span className={styles.inviteIcon}>
+            <i className="fa-solid fa-users" aria-hidden="true" />
+          </span>
+          <span className={styles.inviteInfo}>
+            <strong>{invite.room}</strong>
+            <small>{mine ? `Bạn đã mời ${message.to} vào nhóm` : `${message.name} mời bạn vào nhóm`}</small>
+          </span>
+          {!mine && (
+            <button type="button" className={styles.inviteJoin} disabled={joined || joiningRoom !== null} onClick={() => void joinInvitedRoom(invite.room)}>
+              {joined ? 'Đã tham gia' : joiningRoom === invite.room ? 'Đang vào...' : 'Tham gia'}
+            </button>
+          )}
+        </div>
+      )
+    }
     const file = parseFileMessage(message.mes)
     if (file) {
       return (
@@ -944,6 +987,7 @@ export default function ChatPage() {
           </main>
           {selected && showInfo && (
               <ChatInfoPanel
+                  suggestions={contacts.filter((contact) => contact.type === 0).map((contact) => contact.name)}
                   key={conversationKey(selected)}
                   contact={selected}
                   online={selectedOnline}
