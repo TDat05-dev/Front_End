@@ -11,7 +11,7 @@ import {on, request, send,} from '../../services/socket'
 import type { Contact } from '../../data/contacts'
 import { getAddedContacts } from '../../data/addedContacts'
 import ChatInfoPanel from '../../components/ChatInfoPanel'
-import { requestHistory } from '../../services/chatHistory'
+import { requestMessageHistory } from '../../services/chatHistory'
 import { hasMember, roomInfo } from '../../services/rooms'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { uploadImage } from '../../services/imageUpload'
@@ -396,7 +396,7 @@ export default function ChatPage() {
         if (isIgnored() || auth.user !== me) return
 
         const previewVersion = previewVersionsRef.current[conversationKey(contact)] ?? 0
-        const historyResponse = await requestHistory(
+        const historyResponse = await requestMessageHistory(
             'GET_PEOPLE_CHAT_MES',
             contact.name,
         )
@@ -440,7 +440,7 @@ export default function ChatPage() {
       for (const room of rooms) {
         if (isIgnored() || auth.user !== me) return
         const previewVersion = previewVersionsRef.current[conversationKey(room)] ?? 0
-        const roomResponse = await requestHistory('GET_ROOM_CHAT_MES', room.name).catch(() => null)
+        const roomResponse = await requestMessageHistory('GET_ROOM_CHAT_MES', room.name).catch(() => null)
         if (isIgnored() || auth.user !== me) return
         if (roomResponse?.status !== 'success') continue
         const info = roomInfo(roomResponse.data)
@@ -503,7 +503,7 @@ export default function ChatPage() {
       const event = contact.type === 1 ? 'GET_ROOM_CHAT_MES' : 'GET_PEOPLE_CHAT_MES'
 
       const previewVersion = previewVersionsRef.current[conversationKey(contact)] ?? 0
-      const response = await requestHistory(event, contact.name)
+      const response = await requestMessageHistory(event, contact.name)
 
       if (!mountedRef.current) return
 
@@ -543,10 +543,6 @@ export default function ChatPage() {
       }
 
       setMessages((previous) => {
-        if (sameConversation) {
-          return history
-        }
-
         const extra = previous.filter((live) =>
             !history.some((saved) =>
                 saved.id !== undefined &&
@@ -554,7 +550,9 @@ export default function ChatPage() {
                 saved.id === live.id,
             ),
         )
-        return [...history, ...extra]
+        return [...history, ...extra].sort((a, b) =>
+          (a.createAt ?? '').localeCompare(b.createAt ?? '') || (a.id ?? 0) - (b.id ?? 0),
+        )
       })
     } catch (error: unknown) {
       if (mountedRef.current) {
@@ -571,7 +569,7 @@ export default function ChatPage() {
   function confirmSent(contact: Contact, localKey: string, text: string) {
     const event = contact.type === 1 ? 'GET_ROOM_CHAT_MES' : 'GET_PEOPLE_CHAT_MES'
     setTimeout(() => {
-      requestHistory(event, contact.name)
+      requestMessageHistory(event, contact.name)
         .then((response) => {
           if (!mountedRef.current || response.status !== 'success') return
           const raw = contact.type === 1 ? roomMessages(response.data) : response.data

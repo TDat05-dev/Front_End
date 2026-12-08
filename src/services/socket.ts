@@ -81,11 +81,15 @@ export function connect() {
       return
     }
     if (import.meta.env.DEV) {
-      const payload = res.data as { mes?: unknown } | undefined
+      const payload = res.data as { mes?: unknown; chatData?: unknown; chatMess?: unknown } | undefined
       const call = typeof payload?.mes === 'string' ? readCallSignal(payload.mes) : null
-      console.log('[socket]', call
-        ? { event: res.event, status: res.status, callId: call.id, action: call.action }
-        : res)
+      const history = Array.isArray(res.data) ? res.data : payload?.chatData ?? payload?.chatMess
+      const hasCall = Array.isArray(history) && history.some((item: unknown) => {
+        if (typeof item !== 'object' || item === null) return false
+        const message = item as { mes?: unknown }
+        return typeof message.mes === 'string' && readCallSignal(message.mes) !== null
+      })
+      if (!call && !hasCall) console.log('[socket]', res)
     }
     updateAuth(res)
     listeners.get(res.event)?.forEach((listener) => listener(res))
