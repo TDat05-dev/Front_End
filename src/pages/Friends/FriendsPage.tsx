@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import NavBar from '../../components/NavBar'
 import styles from '../../assets/css/FriendsPage.module.scss'
 import { useSocket } from '../../hooks/useSocket'
@@ -45,6 +46,8 @@ function Avatar({ contact, online = false }: { contact: Contact; online?: boolea
 }
 
 export default function FriendsPage() {
+  const navigate = useNavigate()
+  const openChat = (contact: Contact) => navigate('/chats', { state: { open: { name: contact.name, type: contact.type } } })
   const [keyword, setKeyword] = useState('')
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc')
   const [tab, setTab] = useState<TabKey>('all')
@@ -187,13 +190,15 @@ export default function FriendsPage() {
                     <ul className={styles.list}>
                       {section.contacts.map((contact) => (
                           <li key={`${contact.type}-${contact.name}`} className={styles.item}>
-                            <Avatar contact={contact} online={contact.type === 0 && online[contact.name] === true} />
-                            <div className={styles.info}>
-                              <span className={styles.name}>{contact.name}</span>
-                              {contact.type === 0 && online[contact.name] === true
-                                  ? <span className={`${styles.sub} ${styles.subOnline}`}>Đang hoạt động</span>
-                                  : <span className={styles.sub}>{contact.type === 1 ? 'Nhóm' : 'Cá nhân'}</span>}
-                            </div>
+                            <button type="button" className={styles.openChat} onClick={() => openChat(contact)} aria-label={`Nhắn tin với ${contact.name}`}>
+                              <Avatar contact={contact} online={contact.type === 0 && online[contact.name] === true} />
+                              <div className={styles.info}>
+                                <span className={styles.name}>{contact.name}</span>
+                                {contact.type === 0 && online[contact.name] === true
+                                    ? <span className={`${styles.sub} ${styles.subOnline}`}>Đang hoạt động</span>
+                                    : <span className={styles.sub}>{contact.type === 1 ? 'Nhóm' : 'Cá nhân'}</span>}
+                              </div>
+                            </button>
                             {contact.type === 1 && (
                                 <button type="button" className={styles.infoButton} aria-label={`Thông tin nhóm ${contact.name}`} onClick={() => setInfoRoom(contact.name)}>
                                   <i className="fa-solid fa-circle-info" aria-hidden="true" />

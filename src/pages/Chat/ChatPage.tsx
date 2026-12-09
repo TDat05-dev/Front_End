@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import NavBar from '../../components/NavBar'
 import RichMessageInput from '../../components/RichMessageInput'
 import LinkPreview from '../../components/LinkPreview'
@@ -143,8 +144,15 @@ function getErrorMessage(error: unknown) {
 }
 
 export default function ChatPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const { startCall, busy: calling } = useAudioCall()
-  const [contacts, setContacts] = useState<Contact[]>([])
+  const [openTarget] = useState<Contact | null>(() => {
+    const open = (location.state as { open?: { name?: unknown; type?: unknown } } | null)?.open
+    if (!open || typeof open.name !== 'string' || !open.name) return null
+    return { name: open.name, type: open.type === 1 ? 1 : 0, actionTime: '' }
+  })
+  const [contacts, setContacts] = useState<Contact[]>(() => (openTarget ? [openTarget] : []))
   const [selected, setSelected] = useState<Contact | null>(null)
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [searchTarget, setSearchTarget] = useState<{ key: string } | null>(null)
@@ -353,6 +361,10 @@ export default function ChatPage() {
   useEffect(() => {
     let ignore = false
     void loadContacts(() => ignore)
+    if (openTarget) {
+      navigate('/chats', { replace: true, state: null })
+      void openConversation(openTarget)
+    }
     return () => {
       ignore = true
     }
