@@ -1,14 +1,10 @@
 import styles from '../assets/css/ProfilePopup.module.scss'
+import { auth } from '../auth/auth'
+import { getProfile } from '../utils/profile'
+import UserAvatar from './UserAvatar'
 
 type ProfilePopupProps = {
   onClose: () => void
-}
-type UserProfile = {
-  username: string
-  avatar?: string
-}
-const USER: UserProfile = {
-  username: 'Thanh Tùng',
 }
 function initials(name: string) {
   const words = name.trim().split(/\s+/)
@@ -18,6 +14,8 @@ function initials(name: string) {
 }
 
 export default function ProfilePopup({ onClose }: ProfilePopupProps) {
+  const username = auth.user ?? ''
+  const displayName = getProfile(username).displayName || username
   return (
     <div className={styles.overlay} onClick={onClose}>
       <div className={styles.popup} onClick={(e) => e.stopPropagation()}>
@@ -29,16 +27,10 @@ export default function ProfilePopup({ onClose }: ProfilePopupProps) {
         </header>
           <div className={styles.profile}>
           <div className={styles.avatarWrapper}>
-            {USER.avatar ? (
-              <img className={styles.avatar} src={USER.avatar} alt="Avatar"/>)
-                : (
-              <span className={styles.avatar}>
-                {initials(USER.username)}
-              </span>
-            )}
+            <UserAvatar className={styles.avatar} username={username} fallback={initials(displayName)} />
           </div>
           <h3 className={styles.username}>
-            {USER.username}
+            {displayName}
           </h3>
         </div>
         <div className={styles.actions}>
