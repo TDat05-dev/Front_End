@@ -6,8 +6,8 @@ import LinkPreview from '../../components/LinkPreview'
 import { useAudioCall } from '../../components/AudioCallProvider'
 import { readCallSignal } from '../../utils/callSignal'
 import { searchMessageKey, type SearchMessage } from '../../utils/messageSearch'
-import { findSticker } from '../../data/stickers'
-import { parseRichMessage } from '../../utils/richMessage'
+import { parseReply, parseRichBlocks, parseRichMessage, type ReplyInfo } from '../../utils/richMessage'
+import RichText from '../../components/RichText'
 import { auth } from '../../auth/auth'
 import {on, request, send,} from '../../services/socket'
 import type { Contact } from '../../data/contacts'
@@ -166,6 +166,8 @@ export default function ChatPage() {
   const [listError, setListError] = useState<string | null>(null)
   const [chatError, setChatError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [replyTo, setReplyTo] = useState<ReplyInfo | null>(null)
+  const [replyTarget, setReplyTarget] = useState<string | null>(null)
   const [kickNotice, setKickNotice] = useState<string | null>(null)
   const [showInfo, setShowInfo] = useState(() => window.innerWidth > 1100)
   const [uploadingImage, setUploadingImage] = useState(false)
@@ -560,6 +562,7 @@ export default function ChatPage() {
 
     if (!sameConversation) {
       setMessages([])
+      setReplyTo(null)
     }
 
     try {
@@ -705,6 +708,31 @@ export default function ChatPage() {
     setSelected(null)
     setMessages([])
     setNotice(null)
+    setReplyTo(null)
+  }
+
+  function startReply(message: DisplayMessage) {
+    setReplyTo({
+      name: message.name,
+      text: previewText(message.mes).replace(/\s+/g, ' ').trim().slice(0, 120),
+      ...(message.id !== undefined ? { id: message.id } : {}),
+      ...(message.createAt ? { time: message.createAt } : {}),
+    })
+  }
+
+  function jumpToReply(reply: ReplyInfo, from: string) {
+    const others = messages.filter((item) => item.localKey !== from && item.name === reply.name)
+    const found = (reply.id !== undefined ? others.find((item) => item.id === reply.id) : undefined) ??
+      (reply.time ? others.find((item) => item.createAt === reply.time) : undefined) ??
+      others.find((item) => previewText(item.mes).replace(/\s+/g, ' ').trim().startsWith(reply.text.slice(0, 40)))
+    if (!found) {
+      setNotice('Không tìm thấy tin nhắn gốc trong phần tin nhắn đã tải.')
+      return
+    }
+    const key = searchMessageKey(found)
+    messageElementsRef.current.get(key)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    setReplyTarget(key)
+    window.setTimeout(() => setReplyTarget((current) => (current === key ? null : current)), 2000)
   }
 
   function handleSend(content: string): boolean {
@@ -717,6 +745,7 @@ export default function ChatPage() {
       )
       return false
     }
+    setReplyTo(null)
     return true
   }
 
@@ -848,20 +877,8 @@ export default function ChatPage() {
           </video>
       )
     }
-    const parts = parseRichMessage(message.mes)
-    if (parts) {
-      return (
-        <p className={styles.messageText}>
-          {parts.map((part, index) => {
-            if (part.type === 'text') return <span key={index}>{part.text}</span>
-            const sticker = findSticker(part.id)
-            return sticker
-              ? <img key={index} className={styles.inlineSticker} src={sticker.url} alt={sticker.name} title={sticker.name} width={40} height={40} draggable={false} />
-              : <span key={index}>[Sticker]</span>
-          })}
-        </p>
-      )
-    }
+    const blocks = parseRichBlocks(message.mes)
+    if (blocks) return <RichText blocks={blocks} />
     const image = parseImageMessage(message.mes)
     if (!image) {
       return (
@@ -1072,20 +1089,34 @@ export default function ChatPage() {
                         )
                       }
 
+                      const reply = parseReply(message.mes)
+                      const replyButton = !message.pending && (
+                        <button type="button" className={styles.replyButton} aria-label="Trả lời" title="Trả lời" onClick={() => startReply(message)}>
+                          <i className="fa-solid fa-reply" aria-hidden="true" />
+                        </button>
+                      )
+
                       return (
                         <div
                           key={message.localKey}
                           ref={setMessageRef}
                           className={`${styles.messageRow} ${
                             message.name === currentUser ? styles.mine : ''
-                          } ${isSearchTarget ? styles.searchMatch : ''}`}
+                          } ${isSearchTarget || replyTarget === key ? styles.searchMatch : ''}`}
                         >
+                        {message.name === currentUser && replyButton}
                         <div className={styles.bubble}>
                             {selected.type === 1 && message.name !== currentUser && (
                             <strong className={styles.sender}>
                               {message.name}
                             </strong>
                           )}
+                        {reply && (
+                          <button type="button" className={styles.replyQuote} onClick={() => jumpToReply(reply, message.localKey)} title="Xem tin nhắn gốc">
+                            <strong>{reply.name}</strong>
+                            <span>{reply.text || '[Tin nhắn]'}</span>
+                          </button>
+                        )}
 
                         {renderContent(message)}
 
@@ -1099,6 +1130,7 @@ export default function ChatPage() {
                             : message.createAt ?? ''}
                         </small>
                       </div>
+                      {message.name !== currentUser && replyButton}
                     </div>
                     )
                     })}
@@ -1107,7 +1139,7 @@ export default function ChatPage() {
                     {uploadingImage && <p className={styles.uploadStatus} role="status">Đang tải ảnh lên...</p>}
                     {uploadingVideo && <p className={styles.uploadStatus} role="status">Đang tải video lên...</p>}
                     {uploadingFile && <p className={styles.uploadStatus} role="status">Đang tải file lên...</p>}
-                    <RichMessageInput key={conversationKey(selected)} disabled={loadingHistory} uploading={uploading || uploadingFile} onSend={handleSend} onImageSelected={(file) => void handleImageSelected(file)} onFileSelected={(file) => void handleFileSelected(file)} onVideoSelected={(file) => void handleVideoSelected(file)}/>
+                    <RichMessageInput key={conversationKey(selected)} disabled={loadingHistory} uploading={uploading || uploadingFile} onSend={handleSend} onImageSelected={(file) => void handleImageSelected(file)} onFileSelected={(file) => void handleFileSelected(file)} onVideoSelected={(file) => void handleVideoSelected(file)} reply={replyTo} onCancelReply={() => setReplyTo(null)}/>
                   </section>
                 </>
             )}
