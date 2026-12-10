@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { auth } from '../../auth/auth'
 import { uploadImage } from '../../services/imageUpload'
+import { isFirebaseConfigured } from '../../services/firebase'
+import { fetchProfile, storeProfile } from '../../services/profileStore'
 import styles from '../../assets/css/SettingsPage.module.scss'
 import {
   BIO_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
   getProfile,
-  saveProfile,
   type Gender,
   type Profile,
 } from '../../utils/profile'
@@ -42,6 +43,8 @@ export default function AccountSection() {
   const [form, setForm] = useState<Profile>(() => getProfile(username))
   const [status, setStatus] = useState<Status>(null)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [loadingProfile, setLoadingProfile] = useState(isFirebaseConfigured)
+  const [saving, setSaving] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const mountedRef = useRef(true)
@@ -55,21 +58,39 @@ export default function AccountSection() {
   }, [])
 
   useEffect(() => {
+    if (!isFirebaseConfigured) return
+    let ignore = false
+    fetchProfile(username)
+      .then((profile) => {
+        if (!ignore) setForm(profile)
+      })
+      .catch((error: unknown) => {
+        if (!ignore) {
+          setStatus({ type: 'error', message: error instanceof Error ? error.message : 'Không tải được hồ sơ' })
+        }
+      })
+      .finally(() => {
+        if (!ignore) setLoadingProfile(false)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [username])
+
+  useEffect(() => {
     if (!previewUrl) return
     return () => URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  const persistAvatar = (avatar: string) => {
-    const saved = getProfile(username)
-    if (!saveProfile(username, { ...saved, avatar })) return false
-    setForm((prev) => ({ ...prev, avatar }))
-    return true
+  const persistAvatar = async (avatar: string) => {
+    await storeProfile(username, { ...getProfile(username), avatar })
+    if (mountedRef.current) setForm((prev) => ({ ...prev, avatar }))
   }
 
   const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.currentTarget.files?.[0]
     e.currentTarget.value = ''
-    if (!file || uploadingAvatar) return
+    if (!file || uploadingAvatar || loadingProfile || saving) return
 
     if (!AVATAR_TYPES.includes(file.type)) {
       setStatus({ type: 'error', message: 'Ảnh đại diện chỉ hỗ trợ JPG, PNG hoặc WEBP' })
@@ -86,11 +107,8 @@ export default function AccountSection() {
     try {
       const image = await uploadImage(file)
       if (!mountedRef.current || auth.user !== username) return
-      if (!persistAvatar(image.url)) {
-        setStatus({ type: 'error', message: 'Trình duyệt không cho phép lưu dữ liệu, vui lòng thử lại' })
-        return
-      }
-      setStatus({ type: 'success', message: 'Đã cập nhật ảnh đại diện' })
+      await persistAvatar(image.url)
+      if (mountedRef.current) setStatus({ type: 'success', message: 'Đã cập nhật ảnh đại diện' })
     } catch (error: unknown) {
       if (mountedRef.current) {
         setStatus({ type: 'error', message: error instanceof Error ? error.message : 'Không tải được ảnh lên' })
@@ -103,13 +121,20 @@ export default function AccountSection() {
     }
   }
 
-  const handleRemoveAvatar = () => {
-    if (uploadingAvatar) return
-    if (!persistAvatar('')) {
-      setStatus({ type: 'error', message: 'Trình duyệt không cho phép lưu dữ liệu, vui lòng thử lại' })
-      return
+  const handleRemoveAvatar = async () => {
+    if (uploadingAvatar || saving) return
+    setSaving(true)
+    setStatus(null)
+    try {
+      await persistAvatar('')
+      if (mountedRef.current) setStatus({ type: 'success', message: 'Đã xoá ảnh đại diện' })
+    } catch (error: unknown) {
+      if (mountedRef.current) {
+        setStatus({ type: 'error', message: error instanceof Error ? error.message : 'Không xoá được ảnh' })
+      }
+    } finally {
+      if (mountedRef.current) setSaving(false)
     }
-    setStatus({ type: 'success', message: 'Đã xoá ảnh đại diện' })
   }
 
   const update = <K extends keyof Profile>(key: K, value: Profile[K]) => {
@@ -117,8 +142,9 @@ export default function AccountSection() {
     setStatus(null)
   }
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (saving || loadingProfile) return
 
     const displayName = form.displayName.trim().replace(/\s+/g, ' ')
     if (!displayName) {
@@ -131,17 +157,24 @@ export default function AccountSection() {
     }
 
     const profile: Profile = { ...form, displayName, bio: form.bio.trim(), avatar: getProfile(username).avatar }
-    if (!saveProfile(username, profile)) {
-      setStatus({ type: 'error', message: 'Trình duyệt không cho phép lưu dữ liệu, vui lòng thử lại' })
-      return
+    setSaving(true)
+    setStatus(null)
+    try {
+      await storeProfile(username, profile)
+      if (!mountedRef.current) return
+      setForm(profile)
+      setStatus({ type: 'success', message: 'Đã lưu thay đổi' })
+    } catch (error: unknown) {
+      if (mountedRef.current) {
+        setStatus({ type: 'error', message: error instanceof Error ? error.message : 'Không lưu được thay đổi' })
+      }
+    } finally {
+      if (mountedRef.current) setSaving(false)
     }
-
-    setForm(profile)
-    setStatus({ type: 'success', message: 'Đã lưu thay đổi' })
   }
 
   return (
-    <form className={styles.card} onSubmit={handleSubmit} noValidate>
+    <form className={styles.card} onSubmit={(e) => void handleSubmit(e)} noValidate aria-busy={loadingProfile || saving}>
       <h2 className={styles.cardTitle}>Thông tin tài khoản</h2>
 
       <div className={styles.avatarRow}>
@@ -160,11 +193,11 @@ export default function AccountSection() {
         <div>
           <input ref={avatarInputRef} type="file" accept={AVATAR_TYPES.join(',')} hidden onChange={(e) => void handleAvatarChange(e)} />
           <div className={styles.avatarActions}>
-            <button type="button" className={styles.secondaryButton} disabled={uploadingAvatar} onClick={() => avatarInputRef.current?.click()}>
+            <button type="button" className={styles.secondaryButton} disabled={uploadingAvatar || loadingProfile || saving} onClick={() => avatarInputRef.current?.click()}>
               <i className="fa-solid fa-camera" aria-hidden="true" /> {uploadingAvatar ? 'Đang tải lên...' : 'Đổi ảnh đại diện'}
             </button>
             {form.avatar && !uploadingAvatar && (
-              <button type="button" className={styles.secondaryButton} onClick={handleRemoveAvatar}>
+              <button type="button" className={styles.secondaryButton} disabled={saving || loadingProfile} onClick={() => void handleRemoveAvatar()}>
                 <i className="fa-regular fa-trash-can" aria-hidden="true" /> Xoá ảnh
               </button>
             )}
@@ -173,6 +206,7 @@ export default function AccountSection() {
         </div>
       </div>
 
+      <fieldset className={styles.fieldset} disabled={loadingProfile || saving}>
       <label className={styles.field}>
         <span className={styles.label}>Tên hiển thị</span>
         <input
@@ -226,9 +260,7 @@ export default function AccountSection() {
         <span className={styles.counter}>{form.bio.length}/{BIO_MAX_LENGTH}</span>
       </label>
 
-      <p className={styles.note}>
-        <i className="fa-solid fa-circle-info" aria-hidden="true" /> Thông tin này chỉ được lưu trên trình duyệt của thiết bị này.
-      </p>
+      </fieldset>
 
       {status && (
         <p className={status.type === 'success' ? styles.success : styles.error} role={status.type === 'error' ? 'alert' : 'status'}>
@@ -237,7 +269,9 @@ export default function AccountSection() {
       )}
 
       <div className={styles.actions}>
-        <button type="submit" className={styles.primaryButton}>Lưu thay đổi</button>
+        <button type="submit" className={styles.primaryButton} disabled={loadingProfile || saving || uploadingAvatar}>
+          {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+        </button>
       </div>
     </form>
   )

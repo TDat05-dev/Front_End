@@ -4,6 +4,7 @@ import { auth } from '../auth/auth'
 import type { Contact } from '../data/contacts'
 import { getRoomInfo, leaveRoom } from '../services/rooms'
 import InviteMemberPopup from './InviteMemberPopup'
+import UserAvatar from './UserAvatar'
 import ChatArchive, { type ArchiveMessage } from './ChatArchive'
 import MessageSearch from './MessageSearch'
 import type { SearchMessage } from '../utils/messageSearch'
@@ -126,10 +127,14 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
 
       <div className={styles.scroll}>
         <div className={styles.summary}>
-          <span className={styles.bigAvatar} style={{ background: isGroup ? '#7a5af8' : '#0068ff' }}>
-            {isGroup ? <i className="fa-solid fa-users" aria-hidden="true" /> : initials(contact.name)}
+          <UserAvatar
+            className={styles.bigAvatar}
+            style={{ background: isGroup ? '#7a5af8' : '#0068ff' }}
+            username={isGroup ? null : contact.name}
+            fallback={isGroup ? <i className="fa-solid fa-users" aria-hidden="true" /> : initials(contact.name)}
+          >
             {!isGroup && online !== undefined && <span className={`${styles.dot} ${online ? styles.dotOnline : ''}`} />}
-          </span>
+          </UserAvatar>
           <h3 className={styles.name}>{contact.name}</h3>
           <span className={`${styles.status} ${!isGroup && online ? styles.statusOnline : ''}`}>{status}</span>
         </div>
@@ -173,9 +178,12 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
               <ul className={styles.members}>
                 {room.members.map((member) => (
                   <li key={member} className={styles.member}>
-                    <span className={styles.smallAvatar} style={{ background: AVATAR_COLORS[member.length % AVATAR_COLORS.length] }}>
-                      {initials(member)}
-                    </span>
+                    <UserAvatar
+                      className={styles.smallAvatar}
+                      style={{ background: AVATAR_COLORS[member.length % AVATAR_COLORS.length] }}
+                      username={member}
+                      fallback={initials(member)}
+                    />
                     <span className={styles.memberName}>
                       {member}
                       {member.toLowerCase() === me.toLowerCase() && <span className={styles.muted}> (Bạn)</span>}

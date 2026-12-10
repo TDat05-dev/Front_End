@@ -10,6 +10,7 @@ import { isRoomMember } from '../../services/rooms'
 import { auth } from '../../auth/auth'
 import { getAddedContacts } from '../../data/addedContacts'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import UserAvatar from '../../components/UserAvatar'
 import type { Contact, ContactType } from '../../data/contacts'
 
 type SortOrder = 'asc' | 'desc'
@@ -37,9 +38,12 @@ function initials(name: string) {
 function Avatar({ contact, online = false }: { contact: Contact; online?: boolean }) {
   return (
       <span className={styles.avatarWrapper}>
-        <span className={styles.avatar} style={{ background: AVATAR_COLORS[contact.name.length % AVATAR_COLORS.length] }}>
-          {contact.type === 1 ? <i className="fa-solid fa-users" aria-hidden="true" /> : initials(contact.name)}
-        </span>
+        <UserAvatar
+          className={styles.avatar}
+          style={{ background: AVATAR_COLORS[contact.name.length % AVATAR_COLORS.length] }}
+          username={contact.type === 0 ? contact.name : null}
+          fallback={contact.type === 1 ? <i className="fa-solid fa-users" aria-hidden="true" /> : initials(contact.name)}
+        />
         {online && <span className={styles.online} aria-hidden="true" />}
       </span>
   )

@@ -35,28 +35,31 @@ export function isValidAvatarUrl(value: unknown): value is string {
   }
 }
 
-export function getProfile(username: string): Profile {
+export function parseProfile(username: string, data: unknown): Profile {
   const fallback = defaultProfile(username)
+  if (!data || typeof data !== 'object') return fallback
+  const saved = data as Record<string, unknown>
+
+  return {
+    displayName:
+      typeof saved.displayName === 'string' && saved.displayName.trim()
+        ? saved.displayName.slice(0, DISPLAY_NAME_MAX_LENGTH)
+        : fallback.displayName,
+    birthday: typeof saved.birthday === 'string' && DATE_PATTERN.test(saved.birthday) ? saved.birthday : '',
+    gender: GENDERS.includes(saved.gender as Gender) ? (saved.gender as Gender) : '',
+    bio: typeof saved.bio === 'string' ? saved.bio.slice(0, BIO_MAX_LENGTH) : '',
+    avatar: isValidAvatarUrl(saved.avatar) ? saved.avatar : '',
+  }
+
+
+}
+
+export function getProfile(username: string): Profile {
   try {
     const raw = localStorage.getItem(KEY_PREFIX + username)
-    if (!raw) return fallback
-
-    const data: unknown = JSON.parse(raw)
-    if (!data || typeof data !== 'object') return fallback
-    const saved = data as Record<string, unknown>
-
-    return {
-      displayName:
-        typeof saved.displayName === 'string' && saved.displayName.trim()
-          ? saved.displayName.slice(0, DISPLAY_NAME_MAX_LENGTH)
-          : fallback.displayName,
-      birthday: typeof saved.birthday === 'string' && DATE_PATTERN.test(saved.birthday) ? saved.birthday : '',
-      gender: GENDERS.includes(saved.gender as Gender) ? (saved.gender as Gender) : '',
-      bio: typeof saved.bio === 'string' ? saved.bio.slice(0, BIO_MAX_LENGTH) : '',
-      avatar: isValidAvatarUrl(saved.avatar) ? saved.avatar : '',
-    }
+    return parseProfile(username, raw ? JSON.parse(raw) : null)
   } catch {
-    return fallback
+    return defaultProfile(username)
   }
 }
 

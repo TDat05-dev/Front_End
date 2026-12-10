@@ -1,0 +1,20 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "profiles": {
+      ".read": true,
+      "$user": {
+        ".write": "$user.matches(/^[A-Za-z0-9_]+$/) && $user.length <= 50",
+        ".validate": "newData.hasChildren(['displayName', 'birthday', 'gender', 'bio', 'avatar', 'updatedAt'])",
+        "displayName": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 50" },
+        "birthday": { ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/))" },
+        "gender": { ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^(male|female|other)$/))" },
+        "bio": { ".validate": "newData.isString() && newData.val().length <= 150" },
+        "avatar": { ".validate": "newData.isString() && (newData.val() === '' || newData.val().beginsWith('https://res.cloudinary.com/libtzkae/image/upload/'))" },
+        "updatedAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

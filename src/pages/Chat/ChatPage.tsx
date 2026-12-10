@@ -13,6 +13,7 @@ import {on, request, send,} from '../../services/socket'
 import type { Contact } from '../../data/contacts'
 import { getAddedContacts } from '../../data/addedContacts'
 import ChatInfoPanel from '../../components/ChatInfoPanel'
+import UserAvatar from '../../components/UserAvatar'
 import { requestMessageHistory } from '../../services/chatHistory'
 import { getRoomInfo, hasMember, isKicked, leaveIfKicked, leaveRoom, roomInfo } from '../../services/rooms'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
@@ -956,13 +957,12 @@ export default function ChatPage() {
                 const isOnline = contact.type === 0 && online[contact.name] === true
                 return (
                     <button key={key} type="button" disabled={loadingHistory} className={`${styles.chatItem} ${active ? styles.chatItemActive : ''}`} onClick={() => void openConversation(contact)}>
-                  <span className={styles.avatarWrapper}><span className={styles.avatar}>
-                    {contact.type === 1 ? (
-                        <i className="fa-solid fa-users" aria-hidden="true"/>
-                    ) : (
-                        initials(contact.name)
-                    )}
-                    </span>
+                  <span className={styles.avatarWrapper}>
+                    <UserAvatar
+                        className={styles.avatar}
+                        username={contact.type === 0 ? contact.name : null}
+                        fallback={contact.type === 1 ? <i className="fa-solid fa-users" aria-hidden="true"/> : initials(contact.name)}
+                    />
                     {isOnline && <span className={styles.online} title="Đang hoạt động" aria-label="Đang hoạt động"/>}
                   </span>
                       <span className={styles.chatInfo}>
@@ -989,9 +989,11 @@ export default function ChatPage() {
                   <header className={styles.header}>
                     <div className={styles.headerUser}>
                   <span className={styles.avatarWrapper}>
-                  <span className={styles.avatar}>
-                    {selected.type === 1 ? (<i className="fa-solid fa-users" aria-hidden="true"/>) : (initials(selected.name))}
-                    </span>
+                    <UserAvatar
+                        className={styles.avatar}
+                        username={selected.type === 0 ? selected.name : null}
+                        fallback={selected.type === 1 ? <i className="fa-solid fa-users" aria-hidden="true"/> : initials(selected.name)}
+                    />
                     {selectedOnline === true && <span className={styles.online} aria-hidden="true"/>}
                   </span>
                       <div className={styles.headerInfo}>
