@@ -1,7 +1,27 @@
+$screen-mobile: 768px;
+
+$navbar-width: 64px;
+$navbar-height: 56px;
+
 @mixin mobile {
-  @media (max-width: 480px) {
+  @media (max-width: $screen-mobile) {
     @content;
   }
+}
+
+@mixin page-offset {
+  margin-left: $navbar-width;
+
+  @include mobile {
+    overflow-x: hidden;
+    margin-left: 0;
+    padding-bottom: $navbar-height;
+  }
+}
+
+@mixin full-height {
+  height: 100vh;
+  height: 100dvh;
 }
 
 // Căn giữa nội dung bằng flexbox

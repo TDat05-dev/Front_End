@@ -5,7 +5,6 @@
 // Trang Cài đặt (tạm thời chỉ giao diện)
 // ============================================================
 
-$navbar-width: 64px;
 $sidebar-width: 344px;
 $surface: $color-surface;
 $border: $color-border;
@@ -23,7 +22,9 @@ $active: $color-active;
   background: $color-bg;
   color: $color-text;
 
-  @media (max-width: 768px) {
+  @include mobile {
+    bottom: $navbar-height;
+    left: 0;
     flex-direction: column;
   }
 }
@@ -63,10 +64,9 @@ $active: $color-active;
   padding-top: 8px;
 
   // Màn hình hẹp → menu chuyển thành hàng ngang
-  @media (max-width: 768px) {
+  @include mobile {
     flex-direction: row;
     padding-top: 0;
-    overflow-x: auto;
   }
 }
 
@@ -99,11 +99,16 @@ $active: $color-active;
     outline-offset: -2px;
   }
 
-  @media (max-width: 768px) {
-    flex-shrink: 0;
-    gap: 8px;
-    height: 48px;
-    padding: 0 16px;
+  @include mobile {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    height: 56px;
+    padding: 0 4px;
+    font-size: 12px;
+    text-align: center;
     white-space: nowrap;
   }
 }
