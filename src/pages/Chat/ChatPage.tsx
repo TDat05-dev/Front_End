@@ -362,7 +362,7 @@ export default function ChatPage() {
 
     const offRelogin = on('RE_LOGIN', (response) => {
       if (response.status === 'success') {
-        setNotice('Kết nối đã phục hồi. Tải lại hội thoại và tin nhắn để đồng bộ.')
+        setNotice('Kết nối đã phục hồi. Bấm lại vào cuộc trò chuyện để tải tin nhắn mới nhất.')
       } else {
         setChatError('Phiên đã hết hạn. Vui lòng đăng nhập lại.')
       }
@@ -727,6 +727,15 @@ export default function ChatPage() {
     setReplyTo(null)
   }
 
+  function closeConversation() {
+    selectedRef.current = null
+    readableConversationRef.current = null
+    setSelected(null)
+    setMessages([])
+    setNotice(null)
+    setReplyTo(null)
+  }
+
   function startReply(message: DisplayMessage) {
     setReplyTo({
       name: message.name,
@@ -938,7 +947,7 @@ export default function ChatPage() {
   return (
       <>
         <NavBar />
-        <div className={styles.page}>
+        <div className={`${styles.page} ${selected ? styles.pageChatOpen : ''}`} data-chat-open={selected ? '' : undefined}>
           <aside className={styles.sidebar}>
             <div className={styles.sidebarTop}>
               <h1>Đoạn chat</h1>
@@ -1036,6 +1045,9 @@ export default function ChatPage() {
                 <>
                   <header className={styles.header}>
                     <div className={styles.headerUser}>
+                      <button type="button" className={`${styles.iconButton} ${styles.backButton}`} aria-label="Quay lại danh sách" onClick={closeConversation}>
+                        <i className="fa-solid fa-arrow-left" aria-hidden="true" />
+                      </button>
                   <span className={styles.avatarWrapper}>
                     <UserAvatar
                         className={styles.avatar}
@@ -1069,9 +1081,6 @@ export default function ChatPage() {
                           onClick={() => setShowInfo((value) => !value)}
                       >
                         <i className="fa-solid fa-table-columns fa-flip-horizontal" aria-hidden="true"/>
-                      </button>
-                      <button type="button" className={styles.iconButton} aria-label="Tải lại tin nhắn" disabled={loadingHistory} onClick={() => void openConversation(selected)}>
-                        <i className="fa-solid fa-rotate-right" aria-hidden="true"/>
                       </button>
                     </div>
                   </header>

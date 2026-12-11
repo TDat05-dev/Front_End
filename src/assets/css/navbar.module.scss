@@ -1,3 +1,5 @@
+@use 'mixins' as *;
+
 * {
   margin: 0;
   padding: 0;
@@ -11,9 +13,24 @@
   position: fixed;
   top: 0;
   left: 0;
-  width: 64px;
+  z-index: 800;
+  width: $navbar-width;
   height: 100vh;
   background-color: #0068ff;
+
+  @include mobile {
+    top: auto;
+    bottom: 0;
+    flex-direction: row;
+    width: 100%;
+    height: $navbar-height;
+    padding-bottom: env(safe-area-inset-bottom);
+
+    :global(body:has([data-chat-open])) & {
+      display: none;
+    }
+  }
+
   .listPage {
     display: flex;
     flex-direction: column;
@@ -21,6 +38,15 @@
     width: 100%;
     gap: 10px;
     padding-top: 25px;
+
+    @include mobile {
+      flex: 1;
+      flex-direction: row;
+      gap: 0;
+      height: 100%;
+      padding-top: 0;
+    }
+
     .listItem {
       display: flex;
       justify-content: center;
@@ -31,12 +57,24 @@
       font-size: 22px;
       text-decoration: none;
       transition: 0.2s;
+
       &:hover {
         background-color: #0054cc;
         cursor: pointer;
       }
+
+      @include mobile {
+        flex: 1;
+        height: 100%;
+        font-size: 20px;
+      }
+    }
+
+    .active {
+      background-color: #0054cc;
     }
   }
+
   .profile {
     display: flex;
     justify-content: center;
@@ -44,14 +82,17 @@
     width: 45px;
     height: 45px;
     margin-bottom: 20px;
-    border: none;
     border-radius: 50%;
     background-color: white;
     color: #0068ff;
     font-size: 22px;
-    cursor: pointer;
-    &:hover {
-      background-color: #e0e0e0;
+
+    @include mobile {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      margin: 0 16px;
+      font-size: 18px;
     }
   }
 }

@@ -1,6 +1,5 @@
 @use 'variables' as *;
 @use 'mixins' as *;
-$navbar-width: 64px;
 $sidebar-width: 344px;
 $border: $color-border;
 $bg-gray: $color-surface;
@@ -8,8 +7,8 @@ $bg-hover: $color-hover;
 $bg-active: $color-active;
 .page {
   display: flex;
-  height: 100vh;
-  margin-left: $navbar-width;
+  @include full-height;
+  @include page-offset;
   background: $color-bg;
 }
 .sidebar {
@@ -1065,5 +1064,92 @@ $bg-active: $color-active;
     color: $color-text-muted;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+}
+
+.backButton {
+  display: none;
+}
+
+@include mobile {
+  .sidebar {
+    width: 100%;
+    border-right: none;
+  }
+
+  .content {
+    display: none;
+  }
+
+  .pageChatOpen {
+    padding-bottom: 0;
+
+    .sidebar {
+      display: none;
+    }
+
+    .content {
+      display: flex;
+    }
+  }
+
+  .backButton {
+    display: flex;
+    margin-right: -4px;
+  }
+
+  .header {
+    gap: 8px;
+    height: 56px;
+    padding: 0 8px;
+  }
+
+  .headerUser {
+    gap: 8px;
+
+    .avatarWrapper,
+    .avatar {
+      width: 38px;
+      height: 38px;
+    }
+  }
+
+  .headerActions {
+    flex-shrink: 0;
+    gap: 0;
+  }
+
+  .messageArea {
+    padding: 12px 10px;
+  }
+
+  .bubble {
+    max-width: 85%;
+  }
+
+  .messageInput {
+    gap: 6px;
+    padding: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .formatBar {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .inviteCard {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .inviteJoin {
+    width: 100%;
+  }
+}
+
+@media (hover: none) {
+  .replyButton {
+    opacity: 0.7;
   }
 }
