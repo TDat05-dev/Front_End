@@ -5,6 +5,8 @@ import RichMessageInput from '../../components/RichMessageInput'
 import LinkPreview from '../../components/LinkPreview'
 import { useAudioCall } from '../../components/AudioCallProvider'
 import { readCallSignal } from '../../utils/callSignal'
+import { callMessageText, formatCallDuration, parseCallMessage } from '../../utils/callMessage'
+import { onCallHistory } from '../../services/callHistory'
 import { searchMessageKey, type SearchMessage } from '../../utils/messageSearch'
 import { parseReply, parseRichBlocks, parseRichMessage, type ReplyInfo } from '../../utils/richMessage'
 import RichText from '../../components/RichText'
@@ -128,6 +130,8 @@ function latestMessage(messages: Message[]): Message | undefined {
 }
 
 function previewText(mes: string) {
+  const call = parseCallMessage(mes)
+  if (call) return callMessageText(call)
   const invite = parseInviteMessage(mes)
   if (invite) return `[Lời mời] ${invite.room}`
   const event = parseMemberEvent(mes)
@@ -234,6 +238,17 @@ export default function ChatPage() {
 
   useEffect(() => {
     mountedRef.current = true
+    const offCallHistory = onCallHistory((message) => {
+      if (!mountedRef.current || auth.user !== message.name) return
+      const contact: Contact = { name: message.to, type: 0, actionTime: message.createAt }
+      updateLivePreview(contact, message)
+      setContacts((previous) => [contact, ...previous.filter((item) => conversationKey(item) !== conversationKey(contact))])
+      const active = selectedRef.current
+      if (!active || !belongsTo(message, active, message.name)) return
+      const localKey = crypto.randomUUID()
+      setMessages((previous) => [...previous, { ...message, localKey, pending: true }])
+      confirmSent(contact, localKey, message.mes)
+    })
     const handleKicked = async (room: string, me: string) => {
       await new Promise((resolve) => setTimeout(resolve, 800))
       const info = await getRoomInfo(room).catch(() => null)
@@ -354,6 +369,7 @@ export default function ChatPage() {
     })
     return () => {
       mountedRef.current = false
+      offCallHistory()
       offMessage()
       offRateLimit()
       offSpam()
@@ -835,6 +851,21 @@ export default function ChatPage() {
   }
 
   function renderContent(message: DisplayMessage) {
+    const call = parseCallMessage(message.mes)
+    if (call) {
+      const outgoing = message.name === currentUser
+      return (
+        <div className={styles.callMessage}>
+          <span className={`${styles.callMessageIcon} ${call.status === 'unanswered' ? styles.callMessageMissed : ''}`}>
+            <i className={`fa-solid ${call.status === 'ended' ? 'fa-phone' : 'fa-phone-slash'}`} aria-hidden="true" />
+          </span>
+          <div>
+            <strong>{call.status === 'ended' ? 'Cuộc gọi thoại' : outgoing ? 'Cuộc gọi chưa kết nối' : 'Cuộc gọi nhỡ'}</strong>
+            <small>{outgoing ? 'Cuộc gọi đi' : 'Cuộc gọi đến'}{call.status === 'ended' ? ` · ${formatCallDuration(call.duration)}` : ''}</small>
+          </div>
+        </div>
+      )
+    }
     const invite = parseInviteMessage(message.mes)
     if (invite) {
       const mine = message.name === currentUser

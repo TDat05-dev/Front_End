@@ -307,6 +307,35 @@ $bg-active: $color-active;
   justify-content: flex-start;
   margin-bottom: 12px;
 }
+
+.callMessage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 180px;
+  padding: 4px 0;
+
+  strong { display: block; font-size: 14px; font-weight: 600; }
+  small { display: block; margin-top: 5px; color: $color-text-muted; font-size: 12px; }
+}
+
+.callMessageIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgb(0 104 255 / 10%);
+  color: $color-primary;
+  font-size: 17px;
+}
+
+.callMessageMissed {
+  background: rgb(229 72 85 / 10%);
+  color: #d93444;
+}
 .searchMatch .bubble {
   outline: 2px solid #f5b700;
   outline-offset: 3px;

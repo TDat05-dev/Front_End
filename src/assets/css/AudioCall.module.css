@@ -5,36 +5,111 @@
   z-index: 2000;
   width: 320px;
   max-width: calc(100vw - 32px);
-  padding: 24px;
+  padding: 28px 24px 24px;
   box-sizing: border-box;
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  background: white;
-  color: #222;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1333333333);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
   text-align: center;
 }
 .panel h3 {
-  margin: 0 0 12px;
+  margin: 14px 0 6px;
+  font-size: 17px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
-.panel button {
-  padding: 10px 14px;
-  border: none;
-  border-radius: 6px;
-  background: #0068ff;
-  color: white;
-  cursor: pointer;
+@media (max-width: 480px) {
+  .panel {
+    right: 16px;
+    bottom: 16px;
+  }
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--color-active);
+  color: #0068ff;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.connected {
+  color: #159455;
+}
+
+.noticeIcon {
+  margin-bottom: 12px;
+  color: #0068ff;
+  font-size: 30px;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 16px;
+  margin-top: 24px;
 }
-.actions .end {
-  background: #e53935;
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: white;
+  font-size: 19px;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
+}
+.control:hover {
+  filter: brightness(0.94);
+}
+.control:active {
+  transform: scale(0.95);
+}
+.control:focus-visible {
+  outline: 2px solid #0068ff;
+  outline-offset: 4px;
+}
+
+.secondary {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.accept {
+  background: #19a463;
+}
+
+.muted {
+  background: #fff0f0;
+  color: #d93444;
+}
+
+.end {
+  background: #e54855;
 }
 
 /*# sourceMappingURL=AudioCall.module.css.map */
