@@ -1,6 +1,7 @@
 import type { Contact } from '../data/contacts'
 import { findSticker } from '../data/stickers'
 import { readCallSignal } from './callSignal'
+import { callMessageText, parseCallMessage } from './callMessage'
 import { parseImageMessage } from './chatMessage'
 import { parseFileMessage } from './fileMessage'
 import { parseVideoMessage } from './videoMessage'
@@ -28,6 +29,8 @@ export function normalizeSearch(value: string) {
 }
 
 export function searchableText(content: string) {
+  const call = parseCallMessage(content)
+  if (call) return callMessageText(call)
   const file = parseFileMessage(content)
   if (file) return `[File] ${file.name}`
   const image = parseImageMessage(content)

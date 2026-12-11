@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useLocation } from 'react-router-dom'
 import { auth } from '../auth/auth'
 import { getStatus, on, onStatusChange, sendLive } from '../services/socket'
+import { saveCallHistory } from '../services/callHistory'
 import { buildCallPackets, decodeCallSdp, readCallSignal, type CallSignal } from '../utils/callSignal'
 import styles from '../assets/css/AudioCall.module.scss'
 
@@ -11,6 +12,9 @@ type Session = {
   user: string
   peer: string
   phase: Phase
+  caller?: boolean
+  offered?: boolean
+  connectedAt?: number
   offer?: string
   pc?: RTCPeerConnection
   stream?: MediaStream
@@ -104,6 +108,7 @@ export default function AudioCallProvider({ children }: { children: ReactNode })
       const mes = packets[part]
       if (action !== 'end') sendingRef.current = { id: session.id, sentAt: Date.now() }
       sendLive('SEND_CHAT', { type: 'people', to: session.peer, mes })
+      if (action === 'offer' && part === packets.length - 1) session.offered = true
     }
   }
 
@@ -123,6 +128,15 @@ export default function AudioCallProvider({ children }: { children: ReactNode })
         session.pc.close()
       }
       session.stream?.getTracks().forEach((track) => track.stop())
+      if (session.caller && session.offered && auth.user === session.user) {
+        void saveCallHistory(session.peer, {
+          callId: session.id,
+          status: session.connectedAt !== undefined ? 'ended' : 'unanswered',
+          duration: session.connectedAt !== undefined ? Math.max(0, Math.floor((Date.now() - session.connectedAt) / 1000)) : 0,
+        }).catch(() => {
+          if (auth.user === session.user && !sessionRef.current) setMessage('Chưa lưu được thông tin cuộc gọi')
+        })
+      }
     }
     if (audioRef.current) {
       audioRef.current.pause()
@@ -163,6 +177,7 @@ export default function AudioCallProvider({ children }: { children: ReactNode })
     pc.onconnectionstatechange = () => {
       if (!current(session)) return
       if (pc.connectionState === 'connected') {
+        session.connectedAt ??= Date.now()
         clearTimeout(session.timer)
         update(session, 'connected')
       } else if (pc.connectionState === 'failed') {
@@ -184,7 +199,7 @@ export default function AudioCallProvider({ children }: { children: ReactNode })
       setMessage('Chưa kết nối tới máy chủ')
       return
     }
-    const session: Session = { id: crypto.randomUUID(), user: auth.user, peer, phase: 'preparing' }
+    const session: Session = { id: crypto.randomUUID(), user: auth.user, peer, phase: 'preparing', caller: true }
     sessionRef.current = session
     setMessage('')
     update(session, 'preparing')
@@ -398,25 +413,43 @@ export default function AudioCallProvider({ children }: { children: ReactNode })
         <section className={styles.panel} role="dialog" aria-label="Cuộc gọi audio">
           {view ? (
             <>
+              <div className={styles.avatar} aria-hidden="true">
+                {view.peer.slice(0, 2).toUpperCase()}
+              </div>
               <h3>{view.peer}</h3>
-              <p role="status">{labels[view.phase]}</p>
+              <p className={`${styles.status} ${view.phase === 'connected' ? styles.connected : ''}`} role="status">{labels[view.phase]}</p>
               <div className={styles.actions}>
-                {view.phase === 'incoming' && <button type="button" onClick={() => void acceptCall()}>Chấp nhận</button>}
-                {view.phase === 'connected' && <button type="button" onClick={toggleMicrophone}>{muted ? 'Bật micro' : 'Tắt micro'}</button>}
-                {needPlay && (
-                  <button type="button" onClick={() => {
-                    void audioRef.current?.play().then(() => setNeedPlay(false)).catch(() => setNeedPlay(true))
-                  }}>Bật âm thanh</button>
+                {view.phase === 'incoming' && (
+                  <button type="button" className={`${styles.control} ${styles.accept}`} title="Chấp nhận" aria-label="Chấp nhận cuộc gọi" onClick={() => void acceptCall()}>
+                    <i className="fa-solid fa-phone" aria-hidden="true" />
+                  </button>
                 )}
-                <button type="button" className={styles.end} onClick={() => finish()}>
-                  {view.phase === 'incoming' ? 'Từ chối' : 'Kết thúc'}
+                {view.phase === 'connected' && (
+                  <button type="button" className={`${styles.control} ${muted ? styles.muted : styles.secondary}`} title={muted ? 'Bật micro' : 'Tắt micro'} aria-label={muted ? 'Bật micro' : 'Tắt micro'} aria-pressed={muted} onClick={toggleMicrophone}>
+                    <i className={`fa-solid ${muted ? 'fa-microphone-slash' : 'fa-microphone'}`} aria-hidden="true" />
+                  </button>
+                )}
+                {needPlay && (
+                  <button type="button" className={`${styles.control} ${styles.secondary}`} title="Bật âm thanh" aria-label="Bật âm thanh cuộc gọi" onClick={() => {
+                    void audioRef.current?.play().then(() => setNeedPlay(false)).catch(() => setNeedPlay(true))
+                  }}>
+                    <i className="fa-solid fa-volume-high" aria-hidden="true" />
+                  </button>
+                )}
+                <button type="button" className={`${styles.control} ${styles.end}`} title={view.phase === 'incoming' ? 'Từ chối' : 'Kết thúc'} aria-label={view.phase === 'incoming' ? 'Từ chối cuộc gọi' : 'Kết thúc cuộc gọi'} onClick={() => finish()}>
+                  <i className="fa-solid fa-phone-slash" aria-hidden="true" />
                 </button>
               </div>
             </>
           ) : (
             <>
-              <p role="status">{message}</p>
-              <button type="button" onClick={() => setMessage('')}>Đóng</button>
+              <i className={`fa-solid fa-circle-info ${styles.noticeIcon}`} aria-hidden="true" />
+              <p className={styles.status} role="status">{message}</p>
+              <div className={styles.actions}>
+                <button type="button" className={`${styles.control} ${styles.secondary}`} title="Đóng" aria-label="Đóng thông báo cuộc gọi" onClick={() => setMessage('')}>
+                  <i className="fa-solid fa-xmark" aria-hidden="true" />
+                </button>
+              </div>
             </>
           )}
         </section>

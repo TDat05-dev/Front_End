@@ -250,6 +250,7 @@
 .messageInput {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
@@ -330,6 +331,43 @@
   display: flex;
   justify-content: flex-start;
   margin-bottom: 12px;
+}
+
+.callMessage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 180px;
+  padding: 4px 0;
+}
+.callMessage strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.callMessage small {
+  display: block;
+  margin-top: 5px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.callMessageIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(0, 104, 255, 0.1);
+  color: #0068ff;
+  font-size: 17px;
+}
+
+.callMessageMissed {
+  background: rgba(229, 72, 85, 0.1);
+  color: #d93444;
 }
 
 .searchMatch .bubble {
@@ -573,6 +611,136 @@
 .richEditor[aria-disabled=true] {
   opacity: 0.6;
 }
+.richEditor ul,
+.richEditor ol {
+  margin: 0;
+  padding-left: 22px;
+}
+.richEditor blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+.richEditor h1, .richEditor h2, .richEditor h3, .richEditor h4, .richEditor h5, .richEditor h6 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.richEditor a {
+  color: #0068ff;
+  text-decoration: underline;
+}
+
+.formatBar {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.formatButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 15px;
+  color: var(--color-icon);
+  cursor: pointer;
+}
+.formatButton:hover {
+  background: var(--color-hover);
+}
+.formatButton[aria-pressed=true] {
+  background: var(--color-active);
+  color: #0068ff;
+}
+.formatButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.formatDivider {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--color-border);
+}
+
+.linkInput {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 220px;
+  margin-left: 8px;
+}
+.linkInput input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  outline: none;
+  background: var(--color-bg);
+  font-size: 13px;
+  color: var(--color-text);
+}
+.linkInput input:focus {
+  border-color: #0068ff;
+}
+.linkInput input[aria-invalid=true] {
+  border-color: #d92d20;
+}
+.linkInput button {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: var(--color-input-bg);
+  font-size: 13px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.linkInput button:first-of-type {
+  background: #0068ff;
+  color: #fff;
+}
+
+.inputButtonActive {
+  background: var(--color-active);
+}
+
+.richText p {
+  margin: 0;
+}
+.richText ul,
+.richText ol {
+  margin: 2px 0;
+  padding-left: 22px;
+}
+.richText blockquote {
+  margin: 2px 0;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid rgba(127, 127, 127, 0.5);
+  color: var(--color-text-muted);
+}
+.richText a {
+  color: #0068ff;
+  text-decoration: underline;
+}
+
+.richHeading {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+}
 
 .editorSticker {
   display: inline-block;
@@ -808,6 +976,96 @@
   color: var(--color-text-muted);
   background: var(--color-bg);
   border-top: 1px solid var(--color-border);
+}
+
+.messageRow {
+  align-items: center;
+  gap: 6px;
+}
+.messageRow:hover .replyButton,
+.messageRow .replyButton:focus-visible {
+  opacity: 1;
+}
+
+.replyButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-hover);
+  color: var(--color-icon);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.replyButton:hover {
+  color: #0068ff;
+}
+
+.replyQuote {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-left: 3px solid #0068ff;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.replyQuote strong {
+  color: var(--color-text);
+  font-size: 12px;
+}
+.replyQuote span {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.replyQuote:hover {
+  background: rgba(0, 0, 0, 0.09);
+}
+
+.replyBar {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-left: 3px solid #0068ff;
+  border-radius: 6px;
+  background: var(--color-hover);
+}
+.replyBar > i {
+  color: #0068ff;
+}
+
+.replyBarText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+.replyBarText strong {
+  color: var(--color-text);
+}
+.replyBarText span {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /*# sourceMappingURL=ChatPage.module.css.map */

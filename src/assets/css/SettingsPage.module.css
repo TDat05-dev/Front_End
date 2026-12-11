@@ -386,4 +386,16 @@
   opacity: 0.6;
 }
 
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.primaryButton:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 /*# sourceMappingURL=SettingsPage.module.css.map */
