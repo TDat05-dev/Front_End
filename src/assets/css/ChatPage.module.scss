@@ -221,6 +221,44 @@ $bg-active: $color-active;
   overflow: hidden;
   background: $bg-gray;
 }
+.messageWrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.jumpLatest {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid $border;
+  border-radius: 20px;
+  background: $color-bg;
+  color: $color-primary;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: $shadow-card;
+  cursor: pointer;
+  &:hover {
+    background: $bg-hover;
+  }
+}
+.jumpLatestNew {
+  border-color: $color-primary;
+  background: $color-primary;
+  color: $color-white;
+  &:hover {
+    background: $color-primary-hover;
+  }
+}
 .messageArea {
   flex: 1;
   min-height: 0;

@@ -189,6 +189,11 @@ export default function ChatPage() {
   const historyBusyRef = useRef(false)
   const mountedRef = useRef(false)
   const endRef = useRef<HTMLDivElement>(null)
+  const messageAreaRef = useRef<HTMLDivElement>(null)
+  const stickToBottomRef = useRef(true)
+  const messageCountRef = useRef(0)
+  const [showJump, setShowJump] = useState(false)
+  const [unseenCount, setUnseenCount] = useState(0)
   const currentUser = auth.user ?? ''
   const uploading = uploadingImage || uploadingVideo
 
@@ -388,16 +393,49 @@ export default function ChatPage() {
       ignore = true
     }
   }, [])
+  const selectedKey = selected ? conversationKey(selected) : ''
+  const [jumpKey, setJumpKey] = useState(selectedKey)
+  if (jumpKey !== selectedKey) {
+    setJumpKey(selectedKey)
+    setShowJump(false)
+    setUnseenCount(0)
+  }
   useEffect(() => {
+    stickToBottomRef.current = true
+    messageCountRef.current = 0
+  }, [selectedKey])
+
+  useEffect(() => {
+    const added = messages.length - messageCountRef.current
+    messageCountRef.current = messages.length
     if (searchTarget && searchScrollRef.current) {
       messageElementsRef.current.get(searchTarget.key)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       searchScrollRef.current = false
       return
     }
-    endRef.current?.scrollIntoView({
-      block: 'end',
-    })
-  }, [messages, searchTarget])
+    const last = messages.at(-1)
+    if (stickToBottomRef.current || (added > 0 && last?.name === currentUser)) {
+      endRef.current?.scrollIntoView({ block: 'end' })
+      return
+    }
+    if (added > 0) setUnseenCount((count) => count + added)
+  }, [messages, searchTarget, currentUser])
+
+  function handleMessageScroll() {
+    const area = messageAreaRef.current
+    if (!area) return
+    const nearBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 120
+    stickToBottomRef.current = nearBottom
+    setShowJump((current) => (current === !nearBottom ? current : !nearBottom))
+    if (nearBottom) setUnseenCount((count) => (count === 0 ? count : 0))
+  }
+
+  function scrollToLatest() {
+    stickToBottomRef.current = true
+    setUnseenCount(0)
+    setShowJump(false)
+    endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }
 
   function showSearchMessage(message: SearchMessage) {
     const contact = selectedRef.current
@@ -1091,7 +1129,8 @@ export default function ChatPage() {
                       <p className={styles.error} role="alert">{chatError}</p>
                   )}
                   <section className={styles.chatBody}>
-                    <div className={styles.messageArea} aria-busy={loadingHistory}>
+                    <div className={styles.messageWrap}>
+                    <div ref={messageAreaRef} className={styles.messageArea} aria-busy={loadingHistory} onScroll={handleMessageScroll}>
                       {loadingHistory && (
                           <p className={styles.empty}>
                             Đang tải tin nhắn...
@@ -1175,6 +1214,13 @@ export default function ChatPage() {
                     )
                     })}
                       <div ref={endRef} />
+                    </div>
+                    {showJump && (
+                        <button type="button" className={`${styles.jumpLatest} ${unseenCount > 0 ? styles.jumpLatestNew : ''}`} onClick={scrollToLatest} aria-label="Xuống tin nhắn mới nhất" title="Xuống tin nhắn mới nhất">
+                          <i className="fa-solid fa-arrow-down" aria-hidden="true"/>
+                          {unseenCount > 0 && <span>{unseenCount > 99 ? '99+' : unseenCount} tin nhắn mới</span>}
+                        </button>
+                    )}
                     </div>
                     {uploadingImage && <p className={styles.uploadStatus} role="status">Đang tải ảnh lên...</p>}
                     {uploadingVideo && <p className={styles.uploadStatus} role="status">Đang tải video lên...</p>}
