@@ -84,7 +84,7 @@ export default function UserSearchPopup({ contacts, loading, onClose, onAdded }:
   }
 
   const renderRow = (name: string) => {
-    const inChat = added.includes(name)
+    const inContacts = added.includes(name) || contacts.some((c) => c.type === 0 && c.name === name)
     return (
       <li key={name} className={styles.item}>
         <span className={styles.avatar} style={{ background: AVATAR_COLORS[name.length % AVATAR_COLORS.length] }}>
@@ -92,14 +92,14 @@ export default function UserSearchPopup({ contacts, loading, onClose, onAdded }:
         </span>
         <div className={styles.info}>
           <span className={styles.name}>{name}</span>
-          <span className={styles.sub}>{inChat ? 'Đã thêm vào trò chuyện' : 'Tài khoản Loza'}</span>
+          <span className={styles.sub}>{inContacts ? 'Đã có trong danh bạ' : 'Tài khoản Loza'}</span>
         </div>
-        {inChat ? (
-          <span className={styles.addedIcon} aria-label="Đã thêm">
+        {inContacts ? (
+          <span className={styles.addedIcon} aria-label="Đã có trong danh bạ">
             <i className="fa-solid fa-check" aria-hidden="true" />
           </span>
         ) : (
-          <button type="button" className={styles.addButton} aria-label={`Thêm ${name} vào trò chuyện`} onClick={() => handleAdd(name)}>
+          <button type="button" className={styles.addButton} aria-label={`Thêm ${name} vào danh bạ`} onClick={() => handleAdd(name)}>
             <i className="fa-solid fa-plus" aria-hidden="true" />
           </button>
         )}
