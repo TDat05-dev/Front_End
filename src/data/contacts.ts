@@ -5,3 +5,7 @@ export interface Contact {
     type: ContactType
     actionTime: string
 }
+
+export function conversationKey(contact: Pick<Contact, 'name' | 'type'>) {
+    return `${contact.type}:${contact.name}`
+}

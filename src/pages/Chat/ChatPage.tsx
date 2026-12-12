@@ -12,8 +12,10 @@ import { parseReply, parseRichBlocks, parseRichMessage, type ReplyInfo } from '.
 import RichText from '../../components/RichText'
 import { auth } from '../../auth/auth'
 import {on, request, send,} from '../../services/socket'
-import type { Contact } from '../../data/contacts'
+import { conversationKey, type Contact } from '../../data/contacts'
+import type { Message } from '../../data/messages'
 import { getAddedContacts } from '../../data/addedContacts'
+import { addLiveRead, countUnread, finishFirstLoad, markRead } from '../../data/readMarks'
 import ChatInfoPanel from '../../components/ChatInfoPanel'
 import UserAvatar from '../../components/UserAvatar'
 import { requestMessageHistory } from '../../services/chatHistory'
@@ -26,16 +28,10 @@ import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
 import { uploadFile } from '../../services/fileUpload'
 import { buildFileMessage, parseFileMessage, formatFileSize } from '../../utils/fileMessage'
 import { buildJoinMessage, buildKickMessage, memberEventText, parseInviteMessage, parseMemberEvent } from '../../utils/groupMessage'
+import { addUnread, clearUnread, moveToTop, removeContact, setContacts, setLastMessage, setUnread } from '../../store/chatSlice'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
+import { store } from '../../store/store'
 import styles from '../../assets/css/ChatPage.module.scss'
-
-type Message = {
-  id?: number
-  name: string
-  to: string
-  mes: string
-  type: 0 | 1
-  createAt?: string
-}
 
 type DisplayMessage = Message & {
   localKey: string
@@ -49,10 +45,6 @@ function normalize(value: string) {
       .replace(/đ/g, 'd')
       .replace(/Đ/g, 'D')
       .toLowerCase()
-}
-
-function conversationKey(contact: Pick<Contact, 'name' | 'type'>) {
-  return `${contact.type}:${contact.name}`
 }
 
 function initials(name: string) {
@@ -157,7 +149,8 @@ export default function ChatPage() {
     if (!open || typeof open.name !== 'string' || !open.name) return null
     return { name: open.name, type: open.type === 1 ? 1 : 0, actionTime: '' }
   })
-  const [contacts, setContacts] = useState<Contact[]>(() => (openTarget ? [openTarget] : []))
+  const dispatch = useAppDispatch()
+  const { contacts, loaded, unreadCounts, lastMessages } = useAppSelector((state) => state.chat)
   const [selected, setSelected] = useState<Contact | null>(null)
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [searchTarget, setSearchTarget] = useState<{ key: string } | null>(null)
@@ -181,8 +174,6 @@ export default function ChatPage() {
   const [joiningRoom, setJoiningRoom] = useState<string | null>(null)
   const fileUploadBusyRef = useRef(false)
   const mediaUploadBusyRef = useRef(false)
-  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
-  const [lastMessages, setLastMessages] = useState<Record<string, Message>>({})
   const previewVersionsRef = useRef<Record<string, number>>({})
   const readableConversationRef = useRef<string | null>(null)
   const receivedIdsRef = useRef(new Set<string>())
@@ -201,36 +192,30 @@ export default function ChatPage() {
   function updateLivePreview(contact: Contact, message: Message) {
     const key = conversationKey(contact)
     previewVersionsRef.current[key] = (previewVersionsRef.current[key] ?? 0) + 1
-    setLastMessages((previous) => ({ ...previous, [key]: message }))
+    dispatch(setLastMessage({ key, message }))
   }
 
   function updateHistoryPreview(contact: Contact, history: Message[], version: number) {
     const key = conversationKey(contact)
     if ((previewVersionsRef.current[key] ?? 0) !== version) return
-    const last = latestMessage(history)
-    setLastMessages((previous) => {
-      if (last) return { ...previous, [key]: last }
-      if (!previous[key]) return previous
-      const next = { ...previous }
-      delete next[key]
-      return next
-    })
+    dispatch(setLastMessage({ key, message: latestMessage(history) }))
   }
 
-  function clearUnread(key: string) {
-    setUnreadCounts((previous) => {
-      if (!previous[key]) return previous
-      const next = { ...previous }
-      delete next[key]
-      return next
-    })
+  function updateUnread(contact: Contact, history: Message[], version: number, me: string) {
+    const key = conversationKey(contact)
+    if ((previewVersionsRef.current[key] ?? 0) !== version || readableConversationRef.current === key) return
+    dispatch(setUnread({ key, count: countUnread(me, key, history) }))
   }
 
   useEffect(() => {
     function markVisibleConversationRead() {
       if (document.visibilityState !== 'visible' || !document.hasFocus()) return
       const key = readableConversationRef.current
-      if (key) clearUnread(key)
+      if (!key || !auth.user) return
+      const count = store.getState().chat.unreadCounts[key] ?? 0
+      if (count === 0) return
+      addLiveRead(auth.user, key, count)
+      dispatch(clearUnread(key))
     }
 
     document.addEventListener('visibilitychange', markVisibleConversationRead)
@@ -240,7 +225,7 @@ export default function ChatPage() {
       document.removeEventListener('visibilitychange', markVisibleConversationRead)
       window.removeEventListener('focus', markVisibleConversationRead)
     }
-  }, [])
+  }, [dispatch])
 
   useEffect(() => {
     mountedRef.current = true
@@ -248,7 +233,7 @@ export default function ChatPage() {
       if (!mountedRef.current || auth.user !== message.name) return
       const contact: Contact = { name: message.to, type: 0, actionTime: message.createAt }
       updateLivePreview(contact, message)
-      setContacts((previous) => [contact, ...previous.filter((item) => conversationKey(item) !== conversationKey(contact))])
+      dispatch(moveToTop(contact))
       const active = selectedRef.current
       if (!active || !belongsTo(message, active, message.name)) return
       const localKey = crypto.randomUUID()
@@ -262,7 +247,7 @@ export default function ChatPage() {
       await leaveRoom(room).catch(() => undefined)
       if (!mountedRef.current) return
       const key = conversationKey({ name: room, type: 1 })
-      setContacts((previous) => previous.filter((item) => conversationKey(item) !== key))
+      dispatch(removeContact(key))
       const active = selectedRef.current
       if (active && conversationKey(active) === key) {
         selectedRef.current = null
@@ -312,21 +297,13 @@ export default function ChatPage() {
       const isReading = readableConversationRef.current === key &&
           document.visibilityState === 'visible' && document.hasFocus()
 
-      if (message.name !== me && !isReading) {
-        setUnreadCounts((previous) => ({
-          ...previous,
-          [key]: (previous[key] ?? 0) + 1,
-        }))
+      if (message.name !== me) {
+        if (isReading) addLiveRead(me, key, 1)
+        else dispatch(addUnread(key))
       }
 
       updateLivePreview(contact, message)
-      setContacts((previous) => [
-        contact,
-        ...previous.filter(
-            (item) =>
-                conversationKey(item) !== conversationKey(contact),
-        ),
-      ])
+      dispatch(moveToTop(contact))
 
       const active = selectedRef.current
       if (!active || !belongsTo(message, active, me)) return
@@ -387,6 +364,7 @@ export default function ChatPage() {
     let ignore = false
     void loadContacts(() => ignore)
     if (openTarget) {
+      dispatch(moveToTop(openTarget))
       navigate('/chats', { replace: true, state: null })
       void openConversation(openTarget)
     }
@@ -458,13 +436,14 @@ export default function ChatPage() {
     const me = auth.user
 
     if (!me) {
-      setContacts([])
+      dispatch(setContacts([]))
       setLoadingList(false)
       return
     }
 
     setLoadingList(true)
     setListError(null)
+    const before = store.getState().chat.contacts.map(conversationKey)
 
     try {
       const response = await request<unknown>('GET_USER_LIST')
@@ -542,6 +521,7 @@ export default function ChatPage() {
 
         updateHistoryPreview(contact, personalMessages, previewVersion)
         if (personalMessages.length === 0) continue
+        updateUnread(contact, personalMessages, previewVersion, me)
 
         const lastMessageTime = personalMessages.reduce(
             (latest, message) => {
@@ -572,6 +552,7 @@ export default function ChatPage() {
             .map(parseMessage)
             .filter((message): message is Message => message !== null && belongsTo(message, room, me))
         updateHistoryPreview(room, history, previewVersion)
+        updateUnread(room, history, previewVersion, me)
         verified.push({ ...room, actionTime: latestMessage(history)?.createAt ?? room.actionTime })
       }
 
@@ -580,14 +561,14 @@ export default function ChatPage() {
           b.actionTime.localeCompare(a.actionTime),
       )
       const added = getAddedContacts(me).filter((contact) => !verified.some((item) => item.type === 0 && item.name === contact.name))
-      setContacts((previous) => {
-        const recent = previous.filter(
-            (contact) =>
-                !verified.some((item) => conversationKey(item) === conversationKey(contact)) &&
-                !added.some((item) => conversationKey(item) === conversationKey(contact)),
-        )
-        return [...recent, ...added, ...verified]
+      const loadedKeys = [...added, ...verified].map(conversationKey)
+      const activeKey = selectedRef.current ? conversationKey(selectedRef.current) : ''
+      const recent = store.getState().chat.contacts.filter((contact) => {
+        const key = conversationKey(contact)
+        return !loadedKeys.includes(key) && (!before.includes(key) || key === activeKey)
       })
+      dispatch(setContacts([...recent, ...added, ...verified]))
+      finishFirstLoad(me)
     } catch (error: unknown) {
       if (!isIgnored() && auth.user === me) {
         setListError(
@@ -660,7 +641,8 @@ export default function ChatPage() {
       const key = conversationKey(contact)
       readableConversationRef.current = key
       if (document.visibilityState === 'visible' && document.hasFocus()) {
-        clearUnread(key)
+        markRead(currentUser, key, history)
+        dispatch(clearUnread(key))
       }
 
       setMessages((previous) => {
@@ -744,20 +726,12 @@ export default function ChatPage() {
       ])
       confirmSent(contact, localKey, mes)
     }
-    setContacts((previous) => [
-      contact,
-      ...previous.filter(
-          (item) =>
-              conversationKey(item) !== conversationKey(contact),
-      ),
-    ])
+    dispatch(moveToTop(contact))
     return true
   }
 
   function leaveConversation(contact: Contact) {
-    const key = conversationKey(contact)
-    setContacts((previous) => previous.filter((item) => conversationKey(item) !== key))
-    clearUnread(key)
+    dispatch(removeContact(conversationKey(contact)))
     selectedRef.current = null
     readableConversationRef.current = null
     setSelected(null)
@@ -891,7 +865,7 @@ export default function ChatPage() {
       if (res.status !== 'success') throw new Error(res.mes || 'Không vào được nhóm')
       if (!mountedRef.current) return
       const contact: Contact = { name: room, type: 1, actionTime: '' }
-      setContacts((previous) => [contact, ...previous.filter((item) => conversationKey(item) !== conversationKey(contact))])
+      dispatch(moveToTop(contact))
       if (auth.user) sendMessage(contact, buildJoinMessage(auth.user))
       void openConversation(contact)
     } catch (error: unknown) {
@@ -1020,7 +994,7 @@ export default function ChatPage() {
               </button>
             </div>
             <div className={styles.chatList}>
-              {loadingList && (
+              {loadingList && !loaded && (
                   <p className={styles.empty}>
                     Đang tải hội thoại...
                   </p>
