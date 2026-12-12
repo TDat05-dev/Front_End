@@ -176,6 +176,7 @@ export default function ChatPage() {
   const [showInfo, setShowInfo] = useState(() => window.innerWidth > 1100)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [uploadingVideo, setUploadingVideo] = useState(false)
+  const [videoProgress, setVideoProgress] = useState(0)
   const [uploadingFile, setUploadingFile] = useState(false)
   const [joiningRoom, setJoiningRoom] = useState<string | null>(null)
   const fileUploadBusyRef = useRef(false)
@@ -840,10 +841,13 @@ export default function ChatPage() {
     if (!contact || !me || !auth.isAuthenticated || uploading || fileUploadBusyRef.current || mediaUploadBusyRef.current) return
 
     mediaUploadBusyRef.current = true
+    setVideoProgress(0)
     setUploadingVideo(true)
     setChatError(null)
     try {
-      const video = await uploadVideo(file)
+      const video = await uploadVideo(file, (percent) => {
+        if (mountedRef.current) setVideoProgress(percent)
+      })
       if (!mountedRef.current || auth.user !== me || !auth.isAuthenticated) return
       if (!sendMessage(contact, buildVideoMessage(video))) {
         setChatError('Video đã tải lên nhưng chưa gửi được tin nhắn')
@@ -1223,7 +1227,11 @@ export default function ChatPage() {
                     )}
                     </div>
                     {uploadingImage && <p className={styles.uploadStatus} role="status">Đang tải ảnh lên...</p>}
-                    {uploadingVideo && <p className={styles.uploadStatus} role="status">Đang tải video lên...</p>}
+                    {uploadingVideo && (
+                        <p className={styles.uploadStatus} role="status">
+                          {videoProgress < 100 ? `Đang tải video lên... ${videoProgress}%` : 'Đã tải lên 100%, Cloudinary đang xử lý video...'}
+                        </p>
+                    )}
                     {uploadingFile && <p className={styles.uploadStatus} role="status">Đang tải file lên...</p>}
                     <RichMessageInput key={conversationKey(selected)} disabled={loadingHistory} uploading={uploading || uploadingFile} onSend={handleSend} onImageSelected={(file) => void handleImageSelected(file)} onFileSelected={(file) => void handleFileSelected(file)} onVideoSelected={(file) => void handleVideoSelected(file)} reply={replyTo} onCancelReply={() => setReplyTo(null)}/>
                   </section>
