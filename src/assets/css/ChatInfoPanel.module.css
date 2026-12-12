@@ -16,7 +16,7 @@
     box-shadow: -8px 0 24px rgba(8, 28, 54, 0.12);
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .panel {
     width: 100%;
   }

@@ -15,7 +15,7 @@
   transform: translateX(-50%);
   animation: slide-down 0.2s ease;
 }
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .banner {
     flex-wrap: wrap;
     justify-content: center;
