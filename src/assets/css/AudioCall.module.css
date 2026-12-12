@@ -20,10 +20,13 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .panel {
-    right: 16px;
-    bottom: 16px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    max-width: none;
   }
 }
 
@@ -33,6 +36,7 @@
   justify-content: center;
   width: 64px;
   height: 64px;
+  overflow: hidden;
   margin: 0 auto;
   border-radius: 50%;
   background: var(--color-active);

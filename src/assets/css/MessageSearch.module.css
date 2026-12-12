@@ -17,6 +17,11 @@
     box-shadow: -4px 0 16px rgba(0, 0, 0, 0.1333333333);
   }
 }
+@media (max-width: 768px) {
+  .panel {
+    width: 100%;
+  }
+}
 
 .header {
   display: flex;

@@ -10,6 +10,8 @@
 }
 @media (max-width: 768px) {
   .page {
+    bottom: 56px;
+    left: 0;
     flex-direction: column;
   }
 }
@@ -51,7 +53,6 @@
   .menu {
     flex-direction: row;
     padding-top: 0;
-    overflow-x: auto;
   }
 }
 
@@ -83,10 +84,15 @@
 }
 @media (max-width: 768px) {
   .menuItem {
-    flex-shrink: 0;
-    gap: 8px;
-    height: 48px;
-    padding: 0 16px;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    height: 56px;
+    padding: 0 4px;
+    font-size: 12px;
+    text-align: center;
     white-space: nowrap;
   }
 }
@@ -104,7 +110,7 @@
   padding: 24px;
   background: var(--color-surface);
 }
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .content {
     padding: 16px;
   }
@@ -117,7 +123,7 @@
   border-radius: 8px;
   background: var(--color-bg);
 }
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .card {
     padding: 16px;
   }
@@ -177,7 +183,7 @@
   display: flex;
   gap: 16px;
 }
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .fieldRow {
     flex-direction: column;
     gap: 0;
