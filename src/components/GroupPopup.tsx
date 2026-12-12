@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import styles from '../assets/css/GroupPopup.module.scss'
+import { getRoomInfo, hasMember } from '../services/rooms'
 import { request, send } from '../services/socket'
 import { auth } from '../auth/auth'
 import { buildJoinMessage } from '../utils/groupMessage'
@@ -57,24 +58,32 @@ export default function GroupPopup({ onClose, onDone }: GroupPopupProps) {
     setResult(null)
   }
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const roomName = name.trim()
     if (!roomName || loading) return
     setLoading(true)
     setError(null)
     setResult(null)
-    request<RoomData>(text.event, { name: roomName })
-      .then((res) => {
-        if (res.status !== 'success') throw new Error(text.fail)
-        const savedName = res.data?.name ?? roomName
-        if (mode === 'join' && auth.user) send('SEND_CHAT', { type: 'room', to: savedName, mes: buildJoinMessage(auth.user) })
-        setResult({ name: savedName, members: res.data?.user?.length ?? 1, mode })
-        setName('')
-        onDone(savedName)
-      })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false))
+    try {
+      if (mode === 'join') {
+        const info = await getRoomInfo(roomName).catch(() => null)
+        if (info && hasMember(info.members, auth.user ?? '')) {
+          throw new Error(`Bạn đã ở trong nhóm ${roomName} rồi`)
+        }
+      }
+      const res = await request<RoomData>(text.event, { name: roomName })
+      if (res.status !== 'success') throw new Error(text.fail)
+      const savedName = res.data?.name ?? roomName
+      if (mode === 'join' && auth.user) send('SEND_CHAT', { type: 'room', to: savedName, mes: buildJoinMessage(auth.user) })
+      setResult({ name: savedName, members: res.data?.user?.length ?? 1, mode })
+      setName('')
+      onDone(savedName)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Đã xảy ra lỗi')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
