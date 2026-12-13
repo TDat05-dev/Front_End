@@ -13,6 +13,7 @@ export default function RegisterPage() {
   const navigate = useNavigate()
   const [user, setUser] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -32,6 +33,10 @@ export default function RegisterPage() {
     }
     if (!USERNAME_PATTERN.test(username)) {
       setError('Tên người dùng chỉ gồm chữ cái, số và dấu gạch dưới')
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Mật khẩu nhập lại không khớp')
       return
     }
 
@@ -88,19 +93,8 @@ export default function RegisterPage() {
 
           <div className={styles.control}>
             <span className={styles.icon}><i className="fa-solid fa-lock" aria-hidden="true" /></span>
-            <input className={styles.input} name="confirmPassword" type={showPassword ? 'text' : 'password'} placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autoComplete="new-password" disabled={loading} />
+            <input className={styles.input} name="confirmPassword" type={showPassword ? 'text' : 'password'} placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autoComplete="new-password" value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setError(null) }} disabled={loading} />
           </div>
-
-          <label className={styles.terms}>
-            <input type="checkbox" name="acceptTerms" disabled={loading} />
-            <span>
-              Tôi đồng ý với{' '}
-              <a className={styles.link} href="/terms" target="_blank" rel="noopener noreferrer">
-                điều khoản sử dụng
-              </a>{' '}
-              của {APP_NAME}
-            </span>
-          </label>
 
           {error && <p className={styles.error} role="alert">{error}</p>}
           <button type="submit" className={styles.submit} disabled={loading}>
