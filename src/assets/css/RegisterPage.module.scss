@@ -151,24 +151,6 @@
   }
 }
 
-// ---------- Điều khoản ----------
-.terms {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 20px;
-  color: $color-text-muted;
-  cursor: pointer;
-
-  input {
-    margin: 2px 0 0;
-    accent-color: $color-primary;
-    cursor: pointer;
-  }
-}
-
 .link {
   font-weight: 500;
   color: $color-primary;
