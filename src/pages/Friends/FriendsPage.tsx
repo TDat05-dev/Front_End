@@ -1,17 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import NavBar from '../../components/NavBar'
 import styles from '../../assets/css/FriendsPage.module.scss'
-import { useSocket } from '../../hooks/useSocket'
 import UserSearchPopup from '../../components/UserSearchPopup'
 import GroupPopup from '../../components/GroupPopup'
 import GroupInfoPopup from '../../components/GroupInfoPopup'
-import { isRoomMember } from '../../services/rooms'
-import { auth } from '../../auth/auth'
-import { getAddedContacts } from '../../data/addedContacts'
+import { moveToTop, removeContact } from '../../store/chatSlice'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import UserAvatar from '../../components/UserAvatar'
-import type { Contact, ContactType } from '../../data/contacts'
+import { conversationKey, type Contact, type ContactType } from '../../data/contacts'
 
 type SortOrder = 'asc' | 'desc'
 type TabKey = 'all' | ContactType
@@ -55,45 +53,13 @@ export default function FriendsPage() {
   const [keyword, setKeyword] = useState('')
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc')
   const [tab, setTab] = useState<TabKey>('all')
-  const { data, loading, error, reload } = useSocket<Contact[]>('GET_USER_LIST')
+  const dispatch = useAppDispatch()
+  const { contacts, loaded, listError } = useAppSelector((state) => state.chat)
+  const loading = !loaded && !listError
 
   const [showSearch, setShowSearch] = useState(false)
   const [showGroup, setShowGroup] = useState(false)
-  const [added, setAdded] = useState(() => getAddedContacts(auth.user ?? ''))
   const [infoRoom, setInfoRoom] = useState<string | null>(null)
-  const [roomsVersion, setRoomsVersion] = useState(0)
-  const [myRooms, setMyRooms] = useState<{ key: string; names: string[] } | null>(null)
-  const me = auth.user ?? ''
-
-  const serverContacts: Contact[] = (data ?? []).map((c) => ({ ...c, type: Number(c.type) as ContactType }))
-  const roomNames = serverContacts.filter((c) => c.type === 1).map((c) => c.name)
-  const roomsKey = `${roomsVersion}|${roomNames.join('|')}`
-  const checkingRooms = !loading && !error && myRooms?.key !== roomsKey
-
-  useEffect(() => {
-    if (loading) return
-    let ignore = false
-    const names = roomsKey.split('|').slice(1).filter(Boolean)
-    const check = async () => {
-      const mine: string[] = []
-      for (const name of names) {
-        const member = await isRoomMember(name, me).catch(() => false)
-        if (ignore) return
-        if (member) mine.push(name)
-      }
-      if (!ignore) setMyRooms({ key: roomsKey, names: mine })
-    }
-    void check()
-    return () => {
-      ignore = true
-    }
-  }, [roomsKey, loading, me])
-
-  const joinedRooms = myRooms?.key === roomsKey ? myRooms.names : []
-  const contacts: Contact[] = [
-    ...serverContacts.filter((c) => c.type === 0 || joinedRooms.includes(c.name)),
-    ...added.filter((a) => !serverContacts.some((c) => c.type === 0 && c.name === a.name)),
-  ]
   const online = useOnlineStatus(contacts.filter((c) => c.type === 0).map((c) => c.name))
 
   const query = keyword.trim()
@@ -181,10 +147,9 @@ export default function FriendsPage() {
               </div>
 
               {loading && <p className={styles.empty}>Đang tải danh bạ...</p>}
-              {checkingRooms && tab !== 0 && <p className={styles.empty}>Đang kiểm tra các nhóm bạn tham gia...</p>}
-              {error && <p className={styles.empty}>{error}</p>}
+              {listError && <p className={styles.empty}>{listError}</p>}
 
-              {!loading && !error && !(checkingRooms && tab === 1) && sections.length === 0 && (
+              {loaded && !listError && sections.length === 0 && (
                   <p className={styles.empty}>{query ? 'Không có kết quả phù hợp' : 'Danh bạ trống'}</p>
               )}
 
@@ -219,30 +184,28 @@ export default function FriendsPage() {
         {showGroup && (
             <GroupPopup
                 onClose={() => setShowGroup(false)}
-                onDone={() => {
-                  reload()
-                  setRoomsVersion((v) => v + 1)
+                onDone={(name) => {
+                  dispatch(moveToTop({ name, type: 1, actionTime: '' }))
                   setTab(1)
                 }}
             />
         )}
-        {infoRoom && (
+        {infoRoom && contacts.some((c) => c.type === 1 && c.name === infoRoom) && (
             <GroupInfoPopup
                 name={infoRoom}
                 onClose={() => setInfoRoom(null)}
                 onLeft={() => {
                   setInfoRoom(null)
-                  reload()
-                  setRoomsVersion((v) => v + 1)
+                  dispatch(removeContact(conversationKey({ name: infoRoom, type: 1 })))
                 }}
             />
         )}
         {showSearch && (
             <UserSearchPopup
-                contacts={serverContacts}
+                contacts={contacts}
                 loading={loading}
                 onClose={() => setShowSearch(false)}
-                onAdded={() => setAdded(getAddedContacts(auth.user ?? ''))}
+                onAdded={(name) => dispatch(moveToTop({ name, type: 0, actionTime: '' }))}
             />
         )}
       </>

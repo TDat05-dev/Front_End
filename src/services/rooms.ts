@@ -1,6 +1,6 @@
-import { request } from './socket'
+import { request, send } from './socket'
 import { requestHistory } from './chatHistory'
-import { parseMemberEvent } from '../utils/groupMessage'
+import { buildLeaveMessage, parseMemberEvent } from '../utils/groupMessage'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -58,17 +58,16 @@ export async function leaveRoom(name: string) {
   if (res.status !== 'success') throw new Error(res.mes || 'Không rời được nhóm')
 }
 
+export async function leaveWithNotice(name: string, me: string) {
+  send('SEND_CHAT', { type: 'room', to: name, mes: buildLeaveMessage(me) })
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  await leaveRoom(name)
+}
+
 export function leaveIfKicked(name: string, info: RoomInfo, me: string) {
   if (isKicked(info, me) && hasMember(info.serverMembers, me)) {
     void leaveRoom(name).catch(() => undefined)
     return true
   }
   return false
-}
-
-export async function isRoomMember(name: string, me: string) {
-  const info = await getRoomInfo(name)
-  if (!info) return false
-  leaveIfKicked(name, info, me)
-  return hasMember(info.members, me)
 }

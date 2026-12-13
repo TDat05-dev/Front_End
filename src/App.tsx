@@ -7,9 +7,12 @@ import SettingsPage from './pages/Settings/SettingsPage'
 import Protected from './components/Protected'
 import ConnectionBanner from './components/ConnectionBanner'
 import AudioCallProvider from './components/AudioCallProvider'
+import { useChatListener } from './hooks/useChatListener'
 import './App.css'
 
 function App() {
+  useChatListener()
+
   return (
       <BrowserRouter>
         <AudioCallProvider>

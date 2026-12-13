@@ -1,3 +1,6 @@
+import { resetChat } from '../store/chatSlice'
+import { store } from '../store/store'
+
 const AUTH_KEY = 'loza_auth'
 
 interface AuthState {
@@ -30,6 +33,7 @@ export function saveAuth(user: string, reLoginCode: string) {
 }
 
 export function clearAuth() {
+  store.dispatch(resetChat())
   auth.isAuthenticated = false
   auth.user = null
   auth.reLoginCode = null
