@@ -2,12 +2,20 @@ import { NavLink } from 'react-router-dom'
 import styles from '../assets/css/navbar.module.scss'
 import UserAvatar from './UserAvatar'
 import { auth } from '../auth/auth'
+import { totalUnread } from '../store/chatSlice'
+import { useAppSelector } from '../store/hooks'
 
 export default function NavBar(){
+    const unread = useAppSelector(totalUnread)
     return(
         <div className={styles.menu}>
             <div className={styles.listPage}>
-                <NavLink to="/chats" className={({ isActive }) => `${styles.listItem} ${isActive ? styles.active : ''}`} aria-label="Chat"><i className="fa-solid fa-message"></i></NavLink>
+                <NavLink to="/chats" className={({ isActive }) => `${styles.listItem} ${isActive ? styles.active : ''}`} aria-label={unread > 0 ? `Chat, ${unread} tin chưa đọc` : 'Chat'}>
+                    <span className={styles.chatIcon}>
+                        <i className="fa-solid fa-message" aria-hidden="true"></i>
+                        {unread > 0 && <span className={styles.badge} aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
+                    </span>
+                </NavLink>
                 <NavLink to="/friends" className={({ isActive }) => `${styles.listItem} ${isActive ? styles.active : ''}`} aria-label="Danh sách bạn bè"><i className="fa-solid fa-user-group"></i></NavLink>
                 <NavLink to="/settings" className={({ isActive }) => `${styles.listItem} ${isActive ? styles.active : ''}`} aria-label="Cài đặt"><i className="fa-solid fa-gear"></i></NavLink>
             </div>

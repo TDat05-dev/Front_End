@@ -13,12 +13,11 @@ import { auth } from '../../auth/auth'
 import {on, request, send,} from '../../services/socket'
 import { conversationKey, type Contact } from '../../data/contacts'
 import type { Message } from '../../data/messages'
-import { getAddedContacts } from '../../data/addedContacts'
-import { addLiveRead, countUnread, finishFirstLoad, markRead } from '../../data/readMarks'
+import { addLiveRead, markRead } from '../../data/readMarks'
 import ChatInfoPanel from '../../components/ChatInfoPanel'
 import UserAvatar from '../../components/UserAvatar'
 import { requestMessageHistory } from '../../services/chatHistory'
-import { hasMember, leaveIfKicked, roomInfo } from '../../services/rooms'
+import { loadContacts, messageVersion, updatePreview } from '../../services/contactList'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { uploadImage } from '../../services/imageUpload'
 import { uploadVideo } from '../../services/videoUpload'
@@ -27,10 +26,10 @@ import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
 import { uploadFile } from '../../services/fileUpload'
 import { buildFileMessage, parseFileMessage, formatFileSize } from '../../utils/fileMessage'
 import { buildJoinMessage, buildKickMessage, memberEventText, parseInviteMessage, parseMemberEvent } from '../../utils/groupMessage'
-import { clearUnread, moveToTop, receiveMessage, removeContact, setContacts, setKickedRoom, setLastMessage, setReadingKey, setUnread } from '../../store/chatSlice'
+import { clearUnread, moveToTop, receiveMessage, removeContact, setKickedRoom, setReadingKey } from '../../store/chatSlice'
 import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import { store } from '../../store/store'
-import { belongsTo, isKickOf, isRecord, latestMessage, parseMessage } from '../../utils/message'
+import { belongsTo, isKickOf, isRecord, parseMessage, roomMessages } from '../../utils/message'
 import styles from '../../assets/css/ChatPage.module.scss'
 
 type DisplayMessage = Message & {
@@ -49,13 +48,6 @@ function normalize(value: string) {
 
 function initials(name: string) {
   return name.trim().slice(0, 2).toUpperCase()
-}
-
-function roomMessages(data: unknown): unknown[] | null {
-  if (!isRecord(data)) return null
-  const list = data.chatData ?? data.chatMess
-  if (list === null || list === undefined) return []
-  return Array.isArray(list) ? list : null
 }
 
 function toDisplay(message: Message): DisplayMessage {
@@ -94,7 +86,7 @@ export default function ChatPage() {
     return { name: open.name, type: open.type === 1 ? 1 : 0, actionTime: '' }
   })
   const dispatch = useAppDispatch()
-  const { contacts, loaded, unreadCounts, lastMessages, kickedRoom } = useAppSelector((state) => state.chat)
+  const { contacts, loaded, loadingList, listError, unreadCounts, lastMessages, kickedRoom } = useAppSelector((state) => state.chat)
   const [selected, setSelected] = useState<Contact | null>(null)
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [searchTarget, setSearchTarget] = useState<{ key: string } | null>(null)
@@ -102,9 +94,7 @@ export default function ChatPage() {
   const searchScrollRef = useRef(false)
   const [keyword, setKeyword] = useState('')
   const [conversationFilter, setConversationFilter] = useState<'all' | 'unread'>('all')
-  const [loadingList, setLoadingList] = useState(true)
   const [loadingHistory, setLoadingHistory] = useState(false)
-  const [listError, setListError] = useState<string | null>(null)
   const [chatError, setChatError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [replyTo, setReplyTo] = useState<ReplyInfo | null>(null)
@@ -128,22 +118,6 @@ export default function ChatPage() {
   const [unseenCount, setUnseenCount] = useState(0)
   const currentUser = auth.user ?? ''
   const uploading = uploadingImage || uploadingVideo
-
-  function messageVersion(contact: Contact) {
-    return store.getState().chat.versions[conversationKey(contact)] ?? 0
-  }
-
-  function updateHistoryPreview(contact: Contact, history: Message[], version: number) {
-    const key = conversationKey(contact)
-    if (messageVersion(contact) !== version) return
-    dispatch(setLastMessage({ key, message: latestMessage(history) }))
-  }
-
-  function updateUnread(contact: Contact, history: Message[], version: number, me: string) {
-    const key = conversationKey(contact)
-    if (messageVersion(contact) !== version || store.getState().chat.readingKey === key) return
-    dispatch(setUnread({ key, count: countUnread(me, key, history) }))
-  }
 
   useEffect(() => {
     function markVisibleConversationRead() {
@@ -242,16 +216,11 @@ export default function ChatPage() {
     }
   }, [])
   useEffect(() => {
-    let ignore = false
-    void loadContacts(() => ignore)
-    if (openTarget) {
-      dispatch(moveToTop(openTarget))
-      navigate('/chats', { replace: true, state: null })
-      void openConversation(openTarget)
-    }
-    return () => {
-      ignore = true
-    }
+    if (!openTarget) return
+    const known = store.getState().chat.contacts.some((contact) => conversationKey(contact) === conversationKey(openTarget))
+    if (!known) dispatch(moveToTop(openTarget))
+    navigate('/chats', { replace: true, state: null })
+    void openConversation(openTarget)
   }, [])
   useEffect(() => {
     const active = selectedRef.current
@@ -315,157 +284,6 @@ export default function ChatPage() {
     if (window.innerWidth <= 1100) setShowInfo(false)
   }
 
-  async function loadContacts(
-      isIgnored: () => boolean = () => !mountedRef.current,
-  ) {
-    const me = auth.user
-
-    if (!me) {
-      dispatch(setContacts([]))
-      setLoadingList(false)
-      return
-    }
-
-    setLoadingList(true)
-    setListError(null)
-    const before = store.getState().chat.contacts.map(conversationKey)
-
-    try {
-      const response = await request<unknown>('GET_USER_LIST')
-      if (response.status !== 'success') {
-        throw new Error(
-            response.mes || 'Không tải được danh sách hội thoại',
-        )
-      }
-      if (!Array.isArray(response.data)) {
-        throw new Error('Danh sách hội thoại không đúng định dạng')
-      }
-      const rooms: Contact[] = []
-      for (const item of response.data) {
-        if (!isRecord(item) || Number(item.type) !== 1 || typeof item.name !== 'string' || !item.name.trim()) continue
-        if (rooms.some((room) => room.name === item.name)) continue
-        rooms.push({
-          name: item.name,
-          type: 1,
-          actionTime: typeof item.actionTime === 'string' ? item.actionTime : '',
-        })
-      }
-
-      const candidates: Contact[] = []
-      for (const item of response.data) {
-        if (
-            !isRecord(item) ||
-            Number(item.type) !== 0 ||
-            typeof item.name !== 'string' ||
-            !item.name.trim() ||
-            item.name === me
-        ) {
-          continue
-        }
-        if (candidates.some((contact) => contact.name === item.name)) {
-          continue
-        }
-        candidates.push({
-          name: item.name,
-          type: 0,
-          actionTime: '',
-        })
-      }
-
-      const verified: Contact[] = []
-
-      for (const contact of candidates) {
-        if (isIgnored() || auth.user !== me) return
-
-        const previewVersion = messageVersion(contact)
-        const historyResponse = await requestMessageHistory(
-            'GET_PEOPLE_CHAT_MES',
-            contact.name,
-        )
-
-        if (isIgnored() || auth.user !== me) return
-
-        if (historyResponse.status !== 'success') {
-          throw new Error(
-              historyResponse.mes ||
-              `Không kiểm tra được lịch sử với ${contact.name}`,
-          )
-        }
-
-        if (!Array.isArray(historyResponse.data)) {
-          throw new Error(
-              `Lịch sử với ${contact.name} không đúng định dạng`,
-          )
-        }
-
-        const personalMessages = historyResponse.data
-            .map(parseMessage)
-            .filter((message): message is Message =>
-                message !== null && belongsTo(message, contact, me),
-            )
-
-        updateHistoryPreview(contact, personalMessages, previewVersion)
-        if (personalMessages.length === 0) continue
-        updateUnread(contact, personalMessages, previewVersion, me)
-
-        const lastMessageTime = personalMessages.reduce(
-            (latest, message) => {
-              const time = message.createAt ?? ''
-              return time > latest ? time : latest
-            },
-            '',
-        )
-        verified.push({
-          ...contact,
-          actionTime: lastMessageTime,
-        })
-      }
-      for (const room of rooms) {
-        if (isIgnored() || auth.user !== me) return
-        const previewVersion = messageVersion(room)
-        const roomResponse = await requestMessageHistory('GET_ROOM_CHAT_MES', room.name).catch(() => null)
-        if (isIgnored() || auth.user !== me) return
-        if (roomResponse?.status !== 'success') continue
-        const info = roomInfo(roomResponse.data)
-        if (info && (leaveIfKicked(room.name, info, me) || !hasMember(info.members, me))) continue
-        const rawRoom = roomMessages(roomResponse.data)
-        if (!rawRoom) {
-          verified.push(room)
-          continue
-        }
-        const history = rawRoom
-            .map(parseMessage)
-            .filter((message): message is Message => message !== null && belongsTo(message, room, me))
-        updateHistoryPreview(room, history, previewVersion)
-        updateUnread(room, history, previewVersion, me)
-        verified.push({ ...room, actionTime: latestMessage(history)?.createAt ?? room.actionTime })
-      }
-
-      if (isIgnored() || auth.user !== me) return
-      verified.sort((a, b) =>
-          b.actionTime.localeCompare(a.actionTime),
-      )
-      const added = getAddedContacts(me).filter((contact) => !verified.some((item) => item.type === 0 && item.name === contact.name))
-      const loadedKeys = [...added, ...verified].map(conversationKey)
-      const activeKey = selectedRef.current ? conversationKey(selectedRef.current) : ''
-      const recent = store.getState().chat.contacts.filter((contact) => {
-        const key = conversationKey(contact)
-        return !loadedKeys.includes(key) && (!before.includes(key) || key === activeKey)
-      })
-      dispatch(setContacts([...recent, ...added, ...verified]))
-      finishFirstLoad(me)
-    } catch (error: unknown) {
-      if (!isIgnored() && auth.user === me) {
-        setListError(
-            `Chưa thể xác minh danh sách hội thoại: ${getErrorMessage(error)}`,
-        )
-      }
-    } finally {
-      if (!isIgnored()) {
-        setLoadingList(false)
-      }
-    }
-  }
   async function openConversation(contact: Contact) {
     if (historyBusyRef.current) return
     historyBusyRef.current = true
@@ -522,7 +340,7 @@ export default function ChatPage() {
           )
           .map(toDisplay)
 
-      updateHistoryPreview(contact, history, previewVersion)
+      updatePreview(contact, history, previewVersion)
       const key = conversationKey(contact)
       dispatch(setReadingKey(key))
       if (document.visibilityState === 'visible' && document.hasFocus()) {
@@ -840,7 +658,7 @@ export default function ChatPage() {
           <aside className={styles.sidebar}>
             <div className={styles.sidebarTop}>
               <h1>Đoạn chat</h1>
-              <button type="button" className={styles.iconButton} aria-label="Tải lại hội thoại" disabled={loadingList} onClick={() => void loadContacts()}>
+              <button type="button" className={styles.iconButton} aria-label="Tải lại hội thoại" disabled={loadingList} onClick={() => void loadContacts(true)}>
                 <i className="fa-solid fa-rotate-right" aria-hidden="true"/>
               </button>
             </div>
@@ -867,7 +685,7 @@ export default function ChatPage() {
               </button>
             </div>
             <div className={styles.chatList}>
-              {loadingList && !loaded && (
+              {!loaded && !listError && (
                   <p className={styles.empty}>
                     Đang tải hội thoại...
                   </p>
@@ -882,7 +700,7 @@ export default function ChatPage() {
                     {listError}
                   </p>
               )}
-              {!loadingList &&
+              {loaded &&
                   !listError &&
                   filteredContacts.length === 0 && (
                       <p className={styles.empty}>

@@ -71,10 +71,3 @@ export function leaveIfKicked(name: string, info: RoomInfo, me: string) {
   }
   return false
 }
-
-export async function isRoomMember(name: string, me: string) {
-  const info = await getRoomInfo(name)
-  if (!info) return false
-  leaveIfKicked(name, info, me)
-  return hasMember(info.members, me)
-}

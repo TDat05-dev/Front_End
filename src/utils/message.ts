@@ -63,3 +63,10 @@ export function isKickOf(message: Message, user: string) {
   const event = message.type === 1 ? parseMemberEvent(message.mes) : null
   return event?.kind === 'kick' && event.user.toLowerCase() === user.toLowerCase()
 }
+
+export function roomMessages(data: unknown): unknown[] | null {
+  if (!isRecord(data)) return null
+  const list = data.chatData ?? data.chatMess
+  if (list === null || list === undefined) return []
+  return Array.isArray(list) ? list : null
+}

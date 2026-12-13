@@ -3,9 +3,10 @@ import { auth } from '../auth/auth'
 import { conversationKey, type Contact } from '../data/contacts'
 import { addLiveRead } from '../data/readMarks'
 import { onCallHistory } from '../services/callHistory'
+import { loadContacts } from '../services/contactList'
 import { getRoomInfo, isKicked, leaveRoom } from '../services/rooms'
-import { connect, on } from '../services/socket'
-import { receiveMessage, removeContact, setKickedRoom } from '../store/chatSlice'
+import { connect, getStatus, on, onStatusChange } from '../services/socket'
+import { receiveMessage, removeContact, setKickedRoom, setListError } from '../store/chatSlice'
 import { store } from '../store/store'
 import { isKickOf, parseMessage } from '../utils/message'
 
@@ -66,7 +67,23 @@ export function useChatListener() {
       store.dispatch(receiveMessage({ contact, message, unread: false }))
     })
 
+    let lostConnection = false
+    const offStatus = onStatusChange(() => {
+      const { state } = getStatus()
+      if (state === 'reconnecting' || state === 'offline') lostConnection = true
+    })
+    const offRelogin = on('RE_LOGIN', (response) => {
+      if (response.status !== 'success') {
+        store.dispatch(setListError('Phiên đã hết hạn. Vui lòng đăng nhập lại.'))
+        return
+      }
+      if (lostConnection) void loadContacts(true)
+      lostConnection = false
+    })
+
     return () => {
+      offStatus()
+      offRelogin()
       offMessage()
       offCallHistory()
     }

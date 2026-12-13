@@ -6,6 +6,8 @@ import { parseMemberEvent } from '../utils/groupMessage'
 interface ChatState {
   contacts: Contact[]
   loaded: boolean
+  loadingList: boolean
+  listError: string | null
   unreadCounts: Record<string, number>
   lastMessages: Record<string, Message>
   versions: Record<string, number>
@@ -17,6 +19,8 @@ interface ChatState {
 const initialState: ChatState = {
   contacts: [],
   loaded: false,
+  loadingList: false,
+  listError: null,
   unreadCounts: {},
   lastMessages: {},
   versions: {},
@@ -29,6 +33,14 @@ const chatSlice = createSlice({
   name: 'chat',
   initialState,
   reducers: {
+    startLoading(state) {
+      state.loadingList = true
+      state.listError = null
+    },
+    setListError(state, action: PayloadAction<string>) {
+      state.loadingList = false
+      state.listError = action.payload
+    },
     setContacts(state, action: PayloadAction<Contact[]>) {
       const keys = action.payload.map(conversationKey)
       for (const key of Object.keys(state.unreadCounts)) {
@@ -39,6 +51,8 @@ const chatSlice = createSlice({
       }
       state.contacts = action.payload
       state.loaded = true
+      state.loadingList = false
+      state.listError = null
     },
     moveToTop(state, action: PayloadAction<Contact>) {
       const key = conversationKey(action.payload)
@@ -88,6 +102,8 @@ const chatSlice = createSlice({
 })
 
 export const {
+  startLoading,
+  setListError,
   setContacts,
   moveToTop,
   receiveMessage,
@@ -99,4 +115,9 @@ export const {
   setKickedRoom,
   resetChat,
 } = chatSlice.actions
+
+export function totalUnread(state: { chat: ChatState }) {
+  return Object.values(state.chat.unreadCounts).reduce((sum, count) => sum + count, 0)
+}
+
 export default chatSlice.reducer

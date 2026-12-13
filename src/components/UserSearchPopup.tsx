@@ -14,7 +14,7 @@ interface UserSearchPopupProps {
   contacts: Contact[]
   loading: boolean
   onClose: () => void
-  onAdded: () => void
+  onAdded: (name: string) => void
 }
 
 function normalize(text: string) {
@@ -80,7 +80,7 @@ export default function UserSearchPopup({ contacts, loading, onClose, onAdded }:
   const handleAdd = (name: string) => {
     addContact(me, name)
     setAdded((prev) => [...prev, name])
-    onAdded()
+    onAdded(name)
   }
 
   const renderRow = (name: string) => {
