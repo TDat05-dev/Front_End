@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import styles from '../assets/css/GroupInfoPopup.module.scss'
 import { auth } from '../auth/auth'
-import { getRoomInfo, leaveRoom } from '../services/rooms'
+import { useRoomInfo } from '../hooks/useRoomInfo'
+import { leaveWithNotice } from '../services/rooms'
 
 const AVATAR_COLORS = ['#0068ff', '#12b76a', '#f79009', '#ee46bc', '#7a5af8', '#06aed4']
 
@@ -19,35 +20,12 @@ function initials(name: string) {
 
 export default function GroupInfoPopup({ name, onClose, onLeft }: GroupInfoPopupProps) {
   const me = auth.user ?? ''
-  const [members, setMembers] = useState<string[] | null>(null)
-  const [owner, setOwner] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { room, roomError: error, setRoomError: setError } = useRoomInfo(name)
+  const members = room?.members
+  const owner = room?.owner ?? ''
+  const loading = !room && !error
   const [confirming, setConfirming] = useState(false)
   const [leaving, setLeaving] = useState(false)
-
-  useEffect(() => {
-    let ignore = false
-    getRoomInfo(name)
-      .then((info) => {
-        if (ignore) return
-        if (!info) {
-          setError('Không tải được thông tin nhóm')
-          return
-        }
-        setMembers(info.members)
-        setOwner(info.owner)
-      })
-      .catch((err: Error) => {
-        if (!ignore) setError(err.message)
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
-      })
-    return () => {
-      ignore = true
-    }
-  }, [name])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,7 +44,7 @@ export default function GroupInfoPopup({ name, onClose, onLeft }: GroupInfoPopup
     }
     setLeaving(true)
     setError(null)
-    leaveRoom(name)
+    leaveWithNotice(name, me)
       .then(() => onLeft())
       .catch((err: Error) => {
         setError(isOwner ? 'Trưởng nhóm không thể rời nhóm' : err.message)

@@ -4,7 +4,6 @@ import NavBar from '../../components/NavBar'
 import RichMessageInput from '../../components/RichMessageInput'
 import LinkPreview from '../../components/LinkPreview'
 import { useAudioCall } from '../../components/AudioCallProvider'
-import { readCallSignal } from '../../utils/callSignal'
 import { callMessageText, formatCallDuration, parseCallMessage } from '../../utils/callMessage'
 import { onCallHistory } from '../../services/callHistory'
 import { searchMessageKey, type SearchMessage } from '../../utils/messageSearch'
@@ -19,7 +18,7 @@ import { addLiveRead, countUnread, finishFirstLoad, markRead } from '../../data/
 import ChatInfoPanel from '../../components/ChatInfoPanel'
 import UserAvatar from '../../components/UserAvatar'
 import { requestMessageHistory } from '../../services/chatHistory'
-import { getRoomInfo, hasMember, isKicked, leaveIfKicked, leaveRoom, roomInfo } from '../../services/rooms'
+import { hasMember, leaveIfKicked, roomInfo } from '../../services/rooms'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { uploadImage } from '../../services/imageUpload'
 import { uploadVideo } from '../../services/videoUpload'
@@ -28,9 +27,10 @@ import { buildImageMessage, parseImageMessage } from '../../utils/chatMessage'
 import { uploadFile } from '../../services/fileUpload'
 import { buildFileMessage, parseFileMessage, formatFileSize } from '../../utils/fileMessage'
 import { buildJoinMessage, buildKickMessage, memberEventText, parseInviteMessage, parseMemberEvent } from '../../utils/groupMessage'
-import { addUnread, clearUnread, moveToTop, removeContact, setContacts, setLastMessage, setUnread } from '../../store/chatSlice'
+import { clearUnread, moveToTop, receiveMessage, removeContact, setContacts, setKickedRoom, setLastMessage, setReadingKey, setUnread } from '../../store/chatSlice'
 import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import { store } from '../../store/store'
+import { belongsTo, isKickOf, isRecord, latestMessage, parseMessage } from '../../utils/message'
 import styles from '../../assets/css/ChatPage.module.scss'
 
 type DisplayMessage = Message & {
@@ -51,56 +51,11 @@ function initials(name: string) {
   return name.trim().slice(0, 2).toUpperCase()
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
 function roomMessages(data: unknown): unknown[] | null {
   if (!isRecord(data)) return null
   const list = data.chatData ?? data.chatMess
   if (list === null || list === undefined) return []
   return Array.isArray(list) ? list : null
-}
-
-function parseMessage(value: unknown): Message | null {
-  if (!isRecord(value)) return null
-  if (typeof value.mes === 'string' && readCallSignal(value.mes)) return null
-
-  const type = Number(value.type)
-
-  if (
-      typeof value.name !== 'string' ||
-      typeof value.to !== 'string' ||
-      typeof value.mes !== 'string' ||
-      (type !== 0 && type !== 1)
-  ) {
-    return null
-  }
-
-  return {
-    name: value.name,
-    to: value.to,
-    mes: value.mes,
-    type,
-    id: typeof value.id === 'number' && value.id > 0 ? value.id : undefined,
-    createAt:
-        typeof value.createAt === 'string'
-            ? value.createAt
-            : undefined,
-  }
-}
-
-function belongsTo(
-    message: Message,
-    contact: Contact,
-    currentUser: string,
-) {
-  if (contact.type === 1) {
-    return message.type === 1 && message.to === contact.name
-  }
-  return message.type === 0 && (
-      (message.name === currentUser && message.to === contact.name) || (message.name === contact.name && message.to === currentUser)
-  )
 }
 
 function toDisplay(message: Message): DisplayMessage {
@@ -110,24 +65,13 @@ function toDisplay(message: Message): DisplayMessage {
   }
 }
 
-function latestMessage(messages: Message[]): Message | undefined {
-  return messages.reduce<Message | undefined>((latest, message) => {
-    if (!latest) return message
-    const timeOrder = (message.createAt ?? '').localeCompare(latest.createAt ?? '')
-    if (timeOrder > 0 || (timeOrder === 0 && (message.id ?? 0) > (latest.id ?? 0))) {
-      return message
-    }
-    return latest
-  }, undefined)
-}
-
 function previewText(mes: string) {
   const call = parseCallMessage(mes)
   if (call) return callMessageText(call)
   const invite = parseInviteMessage(mes)
   if (invite) return `[Lời mời] ${invite.room}`
   const event = parseMemberEvent(mes)
-  if (event) return event.kind === 'kick' ? `${event.user} đã bị mời ra khỏi nhóm` : `${event.user} đã tham gia nhóm`
+  if (event) return event.kind === 'kick' ? `${event.user} đã bị mời ra khỏi nhóm` : memberEventText(event, event.user)
   const file = parseFileMessage(mes)
   if (file) return `[File] ${file.name}`
   if (parseImageMessage(mes)) return '[Hình ảnh]'
@@ -150,7 +94,7 @@ export default function ChatPage() {
     return { name: open.name, type: open.type === 1 ? 1 : 0, actionTime: '' }
   })
   const dispatch = useAppDispatch()
-  const { contacts, loaded, unreadCounts, lastMessages } = useAppSelector((state) => state.chat)
+  const { contacts, loaded, unreadCounts, lastMessages, kickedRoom } = useAppSelector((state) => state.chat)
   const [selected, setSelected] = useState<Contact | null>(null)
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [searchTarget, setSearchTarget] = useState<{ key: string } | null>(null)
@@ -165,7 +109,6 @@ export default function ChatPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [replyTo, setReplyTo] = useState<ReplyInfo | null>(null)
   const [replyTarget, setReplyTarget] = useState<string | null>(null)
-  const [kickNotice, setKickNotice] = useState<string | null>(null)
   const [showInfo, setShowInfo] = useState(() => window.innerWidth > 1100)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [uploadingVideo, setUploadingVideo] = useState(false)
@@ -174,9 +117,6 @@ export default function ChatPage() {
   const [joiningRoom, setJoiningRoom] = useState<string | null>(null)
   const fileUploadBusyRef = useRef(false)
   const mediaUploadBusyRef = useRef(false)
-  const previewVersionsRef = useRef<Record<string, number>>({})
-  const readableConversationRef = useRef<string | null>(null)
-  const receivedIdsRef = useRef(new Set<string>())
   const selectedRef = useRef<Contact | null>(null)
   const historyBusyRef = useRef(false)
   const mountedRef = useRef(false)
@@ -189,28 +129,26 @@ export default function ChatPage() {
   const currentUser = auth.user ?? ''
   const uploading = uploadingImage || uploadingVideo
 
-  function updateLivePreview(contact: Contact, message: Message) {
-    const key = conversationKey(contact)
-    previewVersionsRef.current[key] = (previewVersionsRef.current[key] ?? 0) + 1
-    dispatch(setLastMessage({ key, message }))
+  function messageVersion(contact: Contact) {
+    return store.getState().chat.versions[conversationKey(contact)] ?? 0
   }
 
   function updateHistoryPreview(contact: Contact, history: Message[], version: number) {
     const key = conversationKey(contact)
-    if ((previewVersionsRef.current[key] ?? 0) !== version) return
+    if (messageVersion(contact) !== version) return
     dispatch(setLastMessage({ key, message: latestMessage(history) }))
   }
 
   function updateUnread(contact: Contact, history: Message[], version: number, me: string) {
     const key = conversationKey(contact)
-    if ((previewVersionsRef.current[key] ?? 0) !== version || readableConversationRef.current === key) return
+    if (messageVersion(contact) !== version || store.getState().chat.readingKey === key) return
     dispatch(setUnread({ key, count: countUnread(me, key, history) }))
   }
 
   useEffect(() => {
     function markVisibleConversationRead() {
       if (document.visibilityState !== 'visible' || !document.hasFocus()) return
-      const key = readableConversationRef.current
+      const key = store.getState().chat.readingKey
       if (!key || !auth.user) return
       const count = store.getState().chat.unreadCounts[key] ?? 0
       if (count === 0) return
@@ -224,6 +162,7 @@ export default function ChatPage() {
     return () => {
       document.removeEventListener('visibilitychange', markVisibleConversationRead)
       window.removeEventListener('focus', markVisibleConversationRead)
+      dispatch(setReadingKey(null))
     }
   }, [dispatch])
 
@@ -231,32 +170,12 @@ export default function ChatPage() {
     mountedRef.current = true
     const offCallHistory = onCallHistory((message) => {
       if (!mountedRef.current || auth.user !== message.name) return
-      const contact: Contact = { name: message.to, type: 0, actionTime: message.createAt }
-      updateLivePreview(contact, message)
-      dispatch(moveToTop(contact))
       const active = selectedRef.current
       if (!active || !belongsTo(message, active, message.name)) return
       const localKey = crypto.randomUUID()
       setMessages((previous) => [...previous, { ...message, localKey, pending: true }])
-      confirmSent(contact, localKey, message.mes)
+      confirmSent(active, localKey, message.mes)
     })
-    const handleKicked = async (room: string, me: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 800))
-      const info = await getRoomInfo(room).catch(() => null)
-      if (!info || !isKicked(info, me)) return
-      await leaveRoom(room).catch(() => undefined)
-      if (!mountedRef.current) return
-      const key = conversationKey({ name: room, type: 1 })
-      dispatch(removeContact(key))
-      const active = selectedRef.current
-      if (active && conversationKey(active) === key) {
-        selectedRef.current = null
-        readableConversationRef.current = null
-        setSelected(null)
-        setMessages([])
-      }
-      setKickNotice(`Bạn đã bị mời ra khỏi nhóm ${room}`)
-    }
     const offMessage = on('SEND_CHAT', (response) => {
       if (!mountedRef.current) return
       if (response.status !== 'success') {
@@ -267,46 +186,8 @@ export default function ChatPage() {
       const me = auth.user
       if (!message || !me) return
       if (!message.createAt) message.createAt = new Date().toISOString().slice(0, 19).replace('T', ' ')
-      if (message.type === 0) {
-        if (message.name !== me && message.to !== me) return
-        if (message.name === me && message.to === me) return
-      }
-      const memberEvent = message.type === 1 ? parseMemberEvent(message.mes) : null
-      if (memberEvent?.kind === 'kick' && memberEvent.user.toLowerCase() === me.toLowerCase()) {
-        void handleKicked(message.to, me)
-        return
-      }
-      const contactName = message.type === 1 || message.name === me ? message.to : message.name
-      const contact: Contact = {
-        name: contactName,
-        type: message.type,
-        actionTime: message.createAt ?? '',
-      }
-      const key = conversationKey(contact)
-      if (message.id !== undefined) {
-        const messageKey = `${key}:${message.id}`
-        const receivedIds = receivedIdsRef.current
-        if (receivedIds.has(messageKey)) return
-        receivedIds.add(messageKey)
-        if (receivedIds.size > 2000) {
-          const oldest = receivedIds.values().next().value
-          if (oldest !== undefined) receivedIds.delete(oldest)
-        }
-      }
-
-      const isReading = readableConversationRef.current === key &&
-          document.visibilityState === 'visible' && document.hasFocus()
-
-      if (message.name !== me) {
-        if (isReading) addLiveRead(me, key, 1)
-        else dispatch(addUnread(key))
-      }
-
-      updateLivePreview(contact, message)
-      dispatch(moveToTop(contact))
-
       const active = selectedRef.current
-      if (!active || !belongsTo(message, active, me)) return
+      if (!active || !belongsTo(message, active, me) || isKickOf(message, me)) return
       setMessages((previous) => {
 
         const pendingIndex = message.name === me ? previous.findIndex((item) => item.pending && item.name === message.name && item.to === message.to && item.type === message.type && item.mes === message.mes,) : -1
@@ -372,6 +253,10 @@ export default function ChatPage() {
       ignore = true
     }
   }, [])
+  useEffect(() => {
+    const active = selectedRef.current
+    if (kickedRoom && active?.type === 1 && active.name === kickedRoom) closeConversation()
+  }, [kickedRoom])
   const selectedKey = selected ? conversationKey(selected) : ''
   const [jumpKey, setJumpKey] = useState(selectedKey)
   if (jumpKey !== selectedKey) {
@@ -492,7 +377,7 @@ export default function ChatPage() {
       for (const contact of candidates) {
         if (isIgnored() || auth.user !== me) return
 
-        const previewVersion = previewVersionsRef.current[conversationKey(contact)] ?? 0
+        const previewVersion = messageVersion(contact)
         const historyResponse = await requestMessageHistory(
             'GET_PEOPLE_CHAT_MES',
             contact.name,
@@ -537,7 +422,7 @@ export default function ChatPage() {
       }
       for (const room of rooms) {
         if (isIgnored() || auth.user !== me) return
-        const previewVersion = previewVersionsRef.current[conversationKey(room)] ?? 0
+        const previewVersion = messageVersion(room)
         const roomResponse = await requestMessageHistory('GET_ROOM_CHAT_MES', room.name).catch(() => null)
         if (isIgnored() || auth.user !== me) return
         if (roomResponse?.status !== 'success') continue
@@ -586,7 +471,7 @@ export default function ChatPage() {
     historyBusyRef.current = true
     searchScrollRef.current = false
     setSearchTarget(null)
-    readableConversationRef.current = null
+    dispatch(setReadingKey(null))
 
     const sameConversation = selectedRef.current !== null && conversationKey(selectedRef.current) === conversationKey(contact)
 
@@ -604,7 +489,7 @@ export default function ChatPage() {
     try {
       const event = contact.type === 1 ? 'GET_ROOM_CHAT_MES' : 'GET_PEOPLE_CHAT_MES'
 
-      const previewVersion = previewVersionsRef.current[conversationKey(contact)] ?? 0
+      const previewVersion = messageVersion(contact)
       const response = await requestMessageHistory(event, contact.name)
 
       if (!mountedRef.current) return
@@ -639,7 +524,7 @@ export default function ChatPage() {
 
       updateHistoryPreview(contact, history, previewVersion)
       const key = conversationKey(contact)
-      readableConversationRef.current = key
+      dispatch(setReadingKey(key))
       if (document.visibilityState === 'visible' && document.hasFocus()) {
         markRead(currentUser, key, history)
         dispatch(clearUnread(key))
@@ -704,36 +589,24 @@ export default function ChatPage() {
     } catch {
       return false
     }
-    updateLivePreview(contact, {
-      name: me,
-      to: contact.name,
-      mes,
-      type: contact.type,
-    })
+    const message: Message = { name: me, to: contact.name, mes, type: contact.type }
+    dispatch(receiveMessage({ contact, message, unread: false }))
     const active = selectedRef.current
     if (active && conversationKey(active) === conversationKey(contact)) {
       const localKey = crypto.randomUUID()
       setMessages((previous) => [
         ...previous,
-        {
-          localKey,
-          pending: true,
-          name: me,
-          to: contact.name,
-          mes,
-          type: contact.type,
-        },
+        { ...message, localKey, pending: true },
       ])
       confirmSent(contact, localKey, mes)
     }
-    dispatch(moveToTop(contact))
     return true
   }
 
   function leaveConversation(contact: Contact) {
     dispatch(removeContact(conversationKey(contact)))
     selectedRef.current = null
-    readableConversationRef.current = null
+    dispatch(setReadingKey(null))
     setSelected(null)
     setMessages([])
     setNotice(null)
@@ -742,7 +615,7 @@ export default function ChatPage() {
 
   function closeConversation() {
     selectedRef.current = null
-    readableConversationRef.current = null
+    dispatch(setReadingKey(null))
     setSelected(null)
     setMessages([])
     setNotice(null)
@@ -999,9 +872,9 @@ export default function ChatPage() {
                     Đang tải hội thoại...
                   </p>
               )}
-              {kickNotice && (
-                  <p className={styles.notice} role="status" onClick={() => setKickNotice(null)}>
-                    {kickNotice}
+              {kickedRoom && (
+                  <p className={styles.notice} role="status" onClick={() => dispatch(setKickedRoom(null))}>
+                    Bạn đã bị mời ra khỏi nhóm {kickedRoom}
                   </p>
               )}
               {listError && (

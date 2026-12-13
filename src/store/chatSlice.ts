@@ -1,12 +1,17 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { conversationKey, type Contact } from '../data/contacts'
 import type { Message } from '../data/messages'
+import { parseMemberEvent } from '../utils/groupMessage'
 
 interface ChatState {
   contacts: Contact[]
   loaded: boolean
   unreadCounts: Record<string, number>
   lastMessages: Record<string, Message>
+  versions: Record<string, number>
+  memberChanges: Record<string, number>
+  readingKey: string | null
+  kickedRoom: string | null
 }
 
 const initialState: ChatState = {
@@ -14,6 +19,10 @@ const initialState: ChatState = {
   loaded: false,
   unreadCounts: {},
   lastMessages: {},
+  versions: {},
+  memberChanges: {},
+  readingKey: null,
+  kickedRoom: null,
 }
 
 const chatSlice = createSlice({
@@ -34,16 +43,24 @@ const chatSlice = createSlice({
     moveToTop(state, action: PayloadAction<Contact>) {
       const key = conversationKey(action.payload)
       state.contacts = [action.payload, ...state.contacts.filter((item) => conversationKey(item) !== key)]
+      if (action.payload.type === 1 && state.kickedRoom === action.payload.name) state.kickedRoom = null
+    },
+    receiveMessage(state, action: PayloadAction<{ contact: Contact; message: Message; unread: boolean }>) {
+      const { contact, message, unread } = action.payload
+      const key = conversationKey(contact)
+      state.contacts = [contact, ...state.contacts.filter((item) => conversationKey(item) !== key)]
+      state.lastMessages[key] = message
+      state.versions[key] = (state.versions[key] ?? 0) + 1
+      if (unread) state.unreadCounts[key] = (state.unreadCounts[key] ?? 0) + 1
+      if (contact.type === 1 && parseMemberEvent(message.mes)) {
+        state.memberChanges[contact.name] = (state.memberChanges[contact.name] ?? 0) + 1
+      }
     },
     removeContact(state, action: PayloadAction<string>) {
       const key = action.payload
       state.contacts = state.contacts.filter((item) => conversationKey(item) !== key)
       delete state.unreadCounts[key]
       delete state.lastMessages[key]
-    },
-    addUnread(state, action: PayloadAction<string>) {
-      const key = action.payload
-      state.unreadCounts[key] = (state.unreadCounts[key] ?? 0) + 1
     },
     setUnread(state, action: PayloadAction<{ key: string; count: number }>) {
       const { key, count } = action.payload
@@ -58,6 +75,12 @@ const chatSlice = createSlice({
       if (message) state.lastMessages[key] = message
       else delete state.lastMessages[key]
     },
+    setReadingKey(state, action: PayloadAction<string | null>) {
+      state.readingKey = action.payload
+    },
+    setKickedRoom(state, action: PayloadAction<string | null>) {
+      state.kickedRoom = action.payload
+    },
     resetChat() {
       return initialState
     },
@@ -67,11 +90,13 @@ const chatSlice = createSlice({
 export const {
   setContacts,
   moveToTop,
+  receiveMessage,
   removeContact,
-  addUnread,
   setUnread,
   clearUnread,
   setLastMessage,
+  setReadingKey,
+  setKickedRoom,
   resetChat,
 } = chatSlice.actions
 export default chatSlice.reducer

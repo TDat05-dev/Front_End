@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import styles from '../assets/css/ChatInfoPanel.module.scss'
 import { auth } from '../auth/auth'
 import type { Contact } from '../data/contacts'
-import { getRoomInfo, leaveRoom } from '../services/rooms'
+import { useRoomInfo } from '../hooks/useRoomInfo'
+import { leaveWithNotice } from '../services/rooms'
 import InviteMemberPopup from './InviteMemberPopup'
 import UserAvatar from './UserAvatar'
 import ChatArchive, { type ArchiveMessage } from './ChatArchive'
@@ -53,8 +54,7 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
   const me = auth.user ?? ''
   const isGroup = contact.type === 1
   const [open, setOpen] = useState<Record<SectionKey, boolean>>({ members: true })
-  const [room, setRoom] = useState<{ owner: string; members: string[] } | null>(null)
-  const [roomError, setRoomError] = useState<string | null>(null)
+  const { room, setRoom, roomError, setRoomError } = useRoomInfo(isGroup ? contact.name : null)
   const [confirming, setConfirming] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [showInvite, setShowInvite] = useState(false)
@@ -74,23 +74,6 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
     setRoom((prev) => (prev ? { ...prev, members: prev.members.filter((member) => member !== user) } : prev))
   }
 
-  useEffect(() => {
-    if (!isGroup) return
-    let ignore = false
-    getRoomInfo(contact.name)
-      .then((info) => {
-        if (ignore) return
-        if (info) setRoom(info)
-        else setRoomError('Không tải được thành viên')
-      })
-      .catch((err: Error) => {
-        if (!ignore) setRoomError(err.message)
-      })
-    return () => {
-      ignore = true
-    }
-  }, [contact.name, isGroup])
-
   const toggle = (key: SectionKey) => setOpen((prev) => ({ ...prev, [key]: !prev[key] }))
   const isOwner = room !== null && room.owner.toLowerCase() === me.toLowerCase()
 
@@ -101,7 +84,7 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
     }
     setLeaving(true)
     setRoomError(null)
-    leaveRoom(contact.name)
+    leaveWithNotice(contact.name, me)
       .then(() => onLeft())
       .catch((err: Error) => {
         setRoomError(err.message)

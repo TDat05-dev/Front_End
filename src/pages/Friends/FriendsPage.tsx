@@ -9,6 +9,8 @@ import GroupInfoPopup from '../../components/GroupInfoPopup'
 import { isRoomMember } from '../../services/rooms'
 import { auth } from '../../auth/auth'
 import { getAddedContacts } from '../../data/addedContacts'
+import { setKickedRoom } from '../../store/chatSlice'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import UserAvatar from '../../components/UserAvatar'
 import type { Contact, ContactType } from '../../data/contacts'
@@ -64,6 +66,8 @@ export default function FriendsPage() {
   const [roomsVersion, setRoomsVersion] = useState(0)
   const [myRooms, setMyRooms] = useState<{ key: string; names: string[] } | null>(null)
   const me = auth.user ?? ''
+  const dispatch = useAppDispatch()
+  const kickedRoom = useAppSelector((state) => state.chat.kickedRoom)
 
   const serverContacts: Contact[] = (data ?? []).map((c) => ({ ...c, type: Number(c.type) as ContactType }))
   const roomNames = serverContacts.filter((c) => c.type === 1).map((c) => c.name)
@@ -91,7 +95,7 @@ export default function FriendsPage() {
 
   const joinedRooms = myRooms?.key === roomsKey ? myRooms.names : []
   const contacts: Contact[] = [
-    ...serverContacts.filter((c) => c.type === 0 || joinedRooms.includes(c.name)),
+    ...serverContacts.filter((c) => c.type === 0 || (joinedRooms.includes(c.name) && c.name !== kickedRoom)),
     ...added.filter((a) => !serverContacts.some((c) => c.type === 0 && c.name === a.name)),
   ]
   const online = useOnlineStatus(contacts.filter((c) => c.type === 0).map((c) => c.name))
@@ -220,13 +224,14 @@ export default function FriendsPage() {
             <GroupPopup
                 onClose={() => setShowGroup(false)}
                 onDone={() => {
+                  dispatch(setKickedRoom(null))
                   reload()
                   setRoomsVersion((v) => v + 1)
                   setTab(1)
                 }}
             />
         )}
-        {infoRoom && (
+        {infoRoom && infoRoom !== kickedRoom && (
             <GroupInfoPopup
                 name={infoRoom}
                 onClose={() => setInfoRoom(null)}
