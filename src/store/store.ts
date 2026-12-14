@@ -1,9 +1,13 @@
 import { configureStore } from '@reduxjs/toolkit'
 import chatReducer from './chatSlice'
+import conversationReducer from './conversationSlice'
+import roomReducer from './roomSlice'
 
 export const store = configureStore({
   reducer: {
     chat: chatReducer,
+    conversations: conversationReducer,
+    rooms: roomReducer,
   },
 })
 

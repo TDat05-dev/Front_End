@@ -69,6 +69,27 @@
     font-size: 20px;
   }
 }
+.menu .listPage .chatIcon {
+  position: relative;
+  display: inline-flex;
+}
+.menu .listPage .badge {
+  position: absolute;
+  top: -9px;
+  left: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #e53935;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
 .menu .listPage .active {
   background-color: #0054cc;
 }

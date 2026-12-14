@@ -3,11 +3,13 @@ import { auth } from '../auth/auth'
 import { conversationKey, type Contact } from '../data/contacts'
 import { addLiveRead } from '../data/readMarks'
 import { onCallHistory } from '../services/callHistory'
+import { confirmSent } from '../services/confirmMessage'
 import { loadContacts } from '../services/contactList'
 import { getRoomInfo, isKicked, leaveRoom } from '../services/rooms'
 import { connect, getStatus, on, onStatusChange } from '../services/socket'
 import { receiveMessage, removeContact, setKickedRoom, setListError } from '../store/chatSlice'
 import { store } from '../store/store'
+import { addConversationMessage, displayMessage } from '../store/conversationSlice'
 import { isKickOf, parseMessage } from '../utils/message'
 
 const receivedIds = new Set<string>()
@@ -59,12 +61,16 @@ export function useChatListener() {
       const fromOther = message.name !== me
       if (fromOther && isReading) addLiveRead(me, key, 1)
       store.dispatch(receiveMessage({ contact, message: { ...message, createAt }, unread: fromOther && !isReading }))
+      store.dispatch(addConversationMessage({ key, message: displayMessage({ ...message, createAt }) }))
     })
 
     const offCallHistory = onCallHistory((message) => {
       if (auth.user !== message.name) return
       const contact: Contact = { name: message.to, type: 0, actionTime: message.createAt }
       store.dispatch(receiveMessage({ contact, message, unread: false }))
+      const pending = displayMessage(message, true)
+      store.dispatch(addConversationMessage({ key: conversationKey(contact), message: pending }))
+      confirmSent(contact, pending.localKey, message.mes)
     })
 
     let lostConnection = false
