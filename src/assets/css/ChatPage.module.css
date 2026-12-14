@@ -250,6 +250,47 @@
   background: var(--color-surface);
 }
 
+.messageWrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.jumpLatest {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-bg);
+  color: #0068ff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+}
+.jumpLatest:hover {
+  background: var(--color-hover);
+}
+
+.jumpLatestNew {
+  border-color: #0068ff;
+  background: #0068ff;
+  color: #fff;
+}
+.jumpLatestNew:hover {
+  background: #0054cc;
+}
+
 .messageArea {
   flex: 1;
   min-height: 0;

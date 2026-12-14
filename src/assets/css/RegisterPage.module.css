@@ -141,22 +141,6 @@
   color: var(--color-placeholder);
 }
 
-.terms {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-.terms input {
-  margin: 2px 0 0;
-  accent-color: #0068ff;
-  cursor: pointer;
-}
-
 .link {
   font-weight: 500;
   color: #0068ff;

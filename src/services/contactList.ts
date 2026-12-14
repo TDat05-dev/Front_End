@@ -99,9 +99,10 @@ export async function loadContacts(force = false) {
     const added = getAddedContacts(me).filter((contact) => !found.some((item) => item.type === 0 && item.name === contact.name))
     const loadedKeys = [...added, ...found].map(conversationKey)
     const { contacts, readingKey } = store.getState().chat
+    const selectedKey = store.getState().conversations.selectedKey
     const recent = contacts.filter((contact) => {
       const key = conversationKey(contact)
-      return !loadedKeys.includes(key) && (!before.includes(key) || key === readingKey)
+      return !loadedKeys.includes(key) && (!before.includes(key) || key === readingKey || key === selectedKey)
     })
     store.dispatch(setContacts([...recent, ...added, ...found]))
     finishFirstLoad(me)

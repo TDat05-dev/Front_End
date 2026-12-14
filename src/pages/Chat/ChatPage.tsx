@@ -5,7 +5,7 @@ import RichMessageInput from '../../components/RichMessageInput'
 import LinkPreview from '../../components/LinkPreview'
 import { useAudioCall } from '../../components/AudioCallProvider'
 import { callMessageText, formatCallDuration, parseCallMessage } from '../../utils/callMessage'
-import { onCallHistory } from '../../services/callHistory'
+import { confirmSent } from '../../services/confirmMessage'
 import { searchMessageKey, type SearchMessage } from '../../utils/messageSearch'
 import { parseReply, parseRichBlocks, parseRichMessage, type ReplyInfo } from '../../utils/richMessage'
 import RichText from '../../components/RichText'
@@ -29,13 +29,9 @@ import { buildJoinMessage, buildKickMessage, memberEventText, parseInviteMessage
 import { clearUnread, moveToTop, receiveMessage, removeContact, setKickedRoom, setReadingKey } from '../../store/chatSlice'
 import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import { store } from '../../store/store'
-import { belongsTo, isKickOf, isRecord, parseMessage, roomMessages } from '../../utils/message'
+import { addConversationMessage, displayMessage, emptyConversation, mergeConversationHistory, selectConversation, setConversationError, setConversationLoading, type DisplayMessage } from '../../store/conversationSlice'
+import { belongsTo, isRecord, parseMessage, roomMessages } from '../../utils/message'
 import styles from '../../assets/css/ChatPage.module.scss'
-
-type DisplayMessage = Message & {
-  localKey: string
-  pending?: boolean
-}
 
 function normalize(value: string) {
   return value
@@ -48,13 +44,6 @@ function normalize(value: string) {
 
 function initials(name: string) {
   return name.trim().slice(0, 2).toUpperCase()
-}
-
-function toDisplay(message: Message): DisplayMessage {
-  return {
-    ...message,
-    localKey: crypto.randomUUID(),
-  }
 }
 
 function previewText(mes: string) {
@@ -87,15 +76,15 @@ export default function ChatPage() {
   })
   const dispatch = useAppDispatch()
   const { contacts, loaded, loadingList, listError, unreadCounts, lastMessages, kickedRoom } = useAppSelector((state) => state.chat)
-  const [selected, setSelected] = useState<Contact | null>(null)
-  const [messages, setMessages] = useState<DisplayMessage[]>([])
+  const selectedKey = useAppSelector((state) => state.conversations.selectedKey)
+  const selected = contacts.find((contact) => conversationKey(contact) === selectedKey) ?? null
+  const conversation = useAppSelector((state) => selectedKey ? state.conversations.byKey[selectedKey] ?? emptyConversation : emptyConversation)
+  const { messages, loading: loadingHistory, error: chatError } = conversation
   const [searchTarget, setSearchTarget] = useState<{ key: string } | null>(null)
   const messageElementsRef = useRef(new Map<string, HTMLDivElement>())
   const searchScrollRef = useRef(false)
   const [keyword, setKeyword] = useState('')
   const [conversationFilter, setConversationFilter] = useState<'all' | 'unread'>('all')
-  const [loadingHistory, setLoadingHistory] = useState(false)
-  const [chatError, setChatError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [replyTo, setReplyTo] = useState<ReplyInfo | null>(null)
   const [replyTarget, setReplyTarget] = useState<string | null>(null)
@@ -107,7 +96,7 @@ export default function ChatPage() {
   const [joiningRoom, setJoiningRoom] = useState<string | null>(null)
   const fileUploadBusyRef = useRef(false)
   const mediaUploadBusyRef = useRef(false)
-  const selectedRef = useRef<Contact | null>(null)
+  const selectedRef = useRef<Contact | null>(selected)
   const historyBusyRef = useRef(false)
   const mountedRef = useRef(false)
   const endRef = useRef<HTMLDivElement>(null)
@@ -118,6 +107,15 @@ export default function ChatPage() {
   const [unseenCount, setUnseenCount] = useState(0)
   const currentUser = auth.user ?? ''
   const uploading = uploadingImage || uploadingVideo
+
+  function setChatError(error: string | null, contact = selectedRef.current) {
+    if (contact) dispatch(setConversationError({ key: conversationKey(contact), error }))
+  }
+
+  useEffect(() => {
+    selectedRef.current = selected
+    if (!selected) dispatch(setReadingKey(null))
+  }, [selected, dispatch])
 
   useEffect(() => {
     function markVisibleConversationRead() {
@@ -142,44 +140,11 @@ export default function ChatPage() {
 
   useEffect(() => {
     mountedRef.current = true
-    const offCallHistory = onCallHistory((message) => {
-      if (!mountedRef.current || auth.user !== message.name) return
-      const active = selectedRef.current
-      if (!active || !belongsTo(message, active, message.name)) return
-      const localKey = crypto.randomUUID()
-      setMessages((previous) => [...previous, { ...message, localKey, pending: true }])
-      confirmSent(active, localKey, message.mes)
-    })
     const offMessage = on('SEND_CHAT', (response) => {
       if (!mountedRef.current) return
       if (response.status !== 'success') {
         setChatError(response.mes || 'Máy chủ từ chối gửi tin nhắn',)
-        return
       }
-      const message = parseMessage(response.data)
-      const me = auth.user
-      if (!message || !me) return
-      if (!message.createAt) message.createAt = new Date().toISOString().slice(0, 19).replace('T', ' ')
-      const active = selectedRef.current
-      if (!active || !belongsTo(message, active, me) || isKickOf(message, me)) return
-      setMessages((previous) => {
-
-        const pendingIndex = message.name === me ? previous.findIndex((item) => item.pending && item.name === message.name && item.to === message.to && item.type === message.type && item.mes === message.mes,) : -1
-        if (pendingIndex >= 0) {
-          return previous.map((item, index) =>
-              index === pendingIndex ?
-                  {
-                    ...message,
-                    localKey: item.localKey,
-                  }
-                  : item,
-          )
-        }
-        if (message.id !== undefined && previous.some((item) => item.id === message.id)) {
-          return previous
-        }
-        return [...previous, toDisplay(message)]
-      })
     })
 
     const offRateLimit = on('RATE_LIMIT', (response) => {
@@ -207,7 +172,6 @@ export default function ChatPage() {
     })
     return () => {
       mountedRef.current = false
-      offCallHistory()
       offMessage()
       offRateLimit()
       offSpam()
@@ -223,10 +187,15 @@ export default function ChatPage() {
     void openConversation(openTarget)
   }, [])
   useEffect(() => {
+    if (openTarget) return
+    const key = store.getState().conversations.selectedKey
+    const contact = store.getState().chat.contacts.find((item) => conversationKey(item) === key)
+    if (contact) void openConversation(contact)
+  }, [])
+  useEffect(() => {
     const active = selectedRef.current
     if (kickedRoom && active?.type === 1 && active.name === kickedRoom) closeConversation()
   }, [kickedRoom])
-  const selectedKey = selected ? conversationKey(selected) : ''
   const [jumpKey, setJumpKey] = useState(selectedKey)
   if (jumpKey !== selectedKey) {
     setJumpKey(selectedKey)
@@ -275,17 +244,17 @@ export default function ChatPage() {
     if (!contact || !belongsTo(message, contact, currentUser)) return
     const key = searchMessageKey(message)
     searchScrollRef.current = true
-    setMessages((previous) => previous.some((item) => searchMessageKey(item) === key)
-      ? previous
-      : [...previous, toDisplay(message)].sort((a, b) =>
-        (a.createAt ?? '').localeCompare(b.createAt ?? '') || (a.id ?? 0) - (b.id ?? 0),
-      ))
+    dispatch(mergeConversationHistory({ key: conversationKey(contact), messages: [displayMessage(message)] }))
     setSearchTarget({ key })
     if (window.innerWidth <= 1100) setShowInfo(false)
   }
 
   async function openConversation(contact: Contact) {
     if (historyBusyRef.current) return
+    const me = auth.user
+    if (!me) return
+    const key = conversationKey(contact)
+    const requestId = crypto.randomUUID()
     historyBusyRef.current = true
     searchScrollRef.current = false
     setSearchTarget(null)
@@ -294,13 +263,13 @@ export default function ChatPage() {
     const sameConversation = selectedRef.current !== null && conversationKey(selectedRef.current) === conversationKey(contact)
 
     selectedRef.current = contact
-    setSelected(contact)
-    setLoadingHistory(true)
-    setChatError(null)
+    if (!store.getState().chat.contacts.some((item) => conversationKey(item) === key)) dispatch(moveToTop(contact))
+    dispatch(selectConversation(contact))
+    dispatch(setConversationLoading({ key, loading: true, requestId }))
+    setChatError(null, contact)
     setNotice(null)
 
     if (!sameConversation) {
-      setMessages([])
       setReplyTo(null)
     }
 
@@ -310,7 +279,7 @@ export default function ChatPage() {
       const previewVersion = messageVersion(contact)
       const response = await requestMessageHistory(event, contact.name)
 
-      if (!mountedRef.current) return
+      if (auth.user !== me || store.getState().conversations.byKey[key]?.requestId !== requestId) return
 
       if (response.status !== 'success') {
         throw new Error(response.mes || 'Không tải được lịch sử tin nhắn',)
@@ -333,66 +302,34 @@ export default function ChatPage() {
       const history = rawMessages
           .map(parseMessage)
           .filter((message): message is Message =>
-              message !== null && belongsTo(message, contact, currentUser),
+              message !== null && belongsTo(message, contact, me),
           )
           .sort((a, b) =>
               (a.createAt ?? '').localeCompare(b.createAt ?? '') || (a.id ?? 0) - (b.id ?? 0),
           )
-          .map(toDisplay)
+          .map((message) => displayMessage(message))
 
       updatePreview(contact, history, previewVersion)
-      const key = conversationKey(contact)
-      dispatch(setReadingKey(key))
-      if (document.visibilityState === 'visible' && document.hasFocus()) {
-        markRead(currentUser, key, history)
+      if (mountedRef.current && store.getState().conversations.selectedKey === key) {
+        dispatch(setReadingKey(key))
+      }
+      if (mountedRef.current && store.getState().chat.readingKey === key && document.visibilityState === 'visible' && document.hasFocus()) {
+        markRead(me, key, history)
         dispatch(clearUnread(key))
       }
 
-      setMessages((previous) => {
-        const extra = previous.filter((live) =>
-            !history.some((saved) =>
-                saved.id !== undefined &&
-                live.id !== undefined &&
-                saved.id === live.id,
-            ),
-        )
-        return [...history, ...extra].sort((a, b) =>
-          (a.createAt ?? '').localeCompare(b.createAt ?? '') || (a.id ?? 0) - (b.id ?? 0),
-        )
-      })
+      dispatch(mergeConversationHistory({ key, messages: history }))
     } catch (error: unknown) {
-      if (mountedRef.current) {
-        setChatError(getErrorMessage(error))
+      if (auth.user === me && store.getState().conversations.byKey[key]?.requestId === requestId) {
+        setChatError(getErrorMessage(error), contact)
       }
     } finally {
       historyBusyRef.current = false
 
-      if (mountedRef.current) {
-        setLoadingHistory(false)
+      if (auth.user === me && store.getState().conversations.byKey[key]?.requestId === requestId) {
+        dispatch(setConversationLoading({ key, loading: false, requestId }))
       }
     }
-  }
-  function confirmSent(contact: Contact, localKey: string, text: string) {
-    const event = contact.type === 1 ? 'GET_ROOM_CHAT_MES' : 'GET_PEOPLE_CHAT_MES'
-    setTimeout(() => {
-      requestMessageHistory(event, contact.name)
-        .then((response) => {
-          if (!mountedRef.current || response.status !== 'success') return
-          const raw = contact.type === 1 ? roomMessages(response.data) : response.data
-          if (!Array.isArray(raw)) return
-          const sent = raw
-            .map(parseMessage)
-            .filter((message): message is Message =>
-              message !== null && message.name === currentUser && message.mes === text && belongsTo(message, contact, currentUser),
-            )
-          setMessages((previous) => {
-            const saved = sent.find((message) => !previous.some((item) => item.id === message.id))
-            if (!saved) return previous
-            return previous.map((item) => (item.localKey === localKey && item.pending ? { ...saved, localKey } : item))
-          })
-        })
-        .catch(() => undefined)
-    }, 800)
   }
 
   function sendMessage(contact: Contact, mes: string): boolean {
@@ -407,17 +344,11 @@ export default function ChatPage() {
     } catch {
       return false
     }
-    const message: Message = { name: me, to: contact.name, mes, type: contact.type }
+    const message: Message = { name: me, to: contact.name, mes, type: contact.type, createAt: new Date().toISOString().slice(0, 19).replace('T', ' ') }
     dispatch(receiveMessage({ contact, message, unread: false }))
-    const active = selectedRef.current
-    if (active && conversationKey(active) === conversationKey(contact)) {
-      const localKey = crypto.randomUUID()
-      setMessages((previous) => [
-        ...previous,
-        { ...message, localKey, pending: true },
-      ])
-      confirmSent(contact, localKey, mes)
-    }
+    const pending = displayMessage(message, true)
+    dispatch(addConversationMessage({ key: conversationKey(contact), message: pending }))
+    confirmSent(contact, pending.localKey, mes)
     return true
   }
 
@@ -425,8 +356,7 @@ export default function ChatPage() {
     dispatch(removeContact(conversationKey(contact)))
     selectedRef.current = null
     dispatch(setReadingKey(null))
-    setSelected(null)
-    setMessages([])
+    dispatch(selectConversation(null))
     setNotice(null)
     setReplyTo(null)
   }
@@ -434,8 +364,7 @@ export default function ChatPage() {
   function closeConversation() {
     selectedRef.current = null
     dispatch(setReadingKey(null))
-    setSelected(null)
-    setMessages([])
+    dispatch(selectConversation(null))
     setNotice(null)
     setReplyTo(null)
   }
@@ -490,10 +419,10 @@ export default function ChatPage() {
       const image = await uploadImage(file)
       if (!mountedRef.current || auth.user !== me || !auth.isAuthenticated) return
       if (!sendMessage(contact, buildImageMessage(image))) {
-        setChatError('Ảnh đã tải lên nhưng chưa gửi được tin nhắn')
+        setChatError('Ảnh đã tải lên nhưng chưa gửi được tin nhắn', contact)
       }
     } catch (error: unknown) {
-      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error))
+      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error), contact)
     } finally {
       mediaUploadBusyRef.current = false
       if (mountedRef.current) setUploadingImage(false)
@@ -515,10 +444,10 @@ export default function ChatPage() {
       })
       if (!mountedRef.current || auth.user !== me || !auth.isAuthenticated) return
       if (!sendMessage(contact, buildVideoMessage(video))) {
-        setChatError('Video đã tải lên nhưng chưa gửi được tin nhắn')
+        setChatError('Video đã tải lên nhưng chưa gửi được tin nhắn', contact)
       }
     } catch (error: unknown) {
-      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error))
+      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error), contact)
     } finally {
       mediaUploadBusyRef.current = false
       if (mountedRef.current) setUploadingVideo(false)
@@ -537,10 +466,10 @@ export default function ChatPage() {
       const uploaded = await uploadFile(file)
       if (!mountedRef.current || auth.user !== me || !auth.isAuthenticated) return
       if (!sendMessage(contact, buildFileMessage(uploaded))) {
-        setChatError('File đã tải lên nhưng chưa gửi được tin nhắn')
+        setChatError('File đã tải lên nhưng chưa gửi được tin nhắn', contact)
       }
     } catch (error: unknown) {
-      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error))
+      if (mountedRef.current && auth.user === me) setChatError(getErrorMessage(error), contact)
     } finally {
       fileUploadBusyRef.current = false
       if (mountedRef.current) setUploadingFile(false)
