@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { auth } from '../../auth/auth'
+import { useAppSelector } from '../../store/hooks'
+import { selectIsAuthenticated } from '../../store/authSlice'
 import { request } from '../../services/socket'
 import styles from '../../assets/css/LoginPage.module.scss'
 import logo from '../../assets/img/loza-logo.png'
@@ -14,8 +15,9 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const isAuthenticated = useAppSelector(selectIsAuthenticated)
 
-  if (auth.isAuthenticated) {
+  if (isAuthenticated) {
     return <Navigate to="/chats" replace />
   }
 
