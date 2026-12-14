@@ -35,8 +35,10 @@ function sameMessage(a: Message, b: Message) {
 function addMessage(messages: DisplayMessage[], message: DisplayMessage) {
   const saved = message.id === undefined ? -1 : messages.findIndex((item) => item.id === message.id)
   if (saved >= 0) return
-  const pending = message.pending ? -1 : messages.findIndex((item) => item.pending && sameMessage(item, message))
-  if (pending >= 0) messages[pending] = { ...message, localKey: messages[pending].localKey }
+  const existing = message.pending ? -1 : messages.findIndex((item) =>
+    sameMessage(item, message) && (item.pending || (message.id !== undefined && item.id === undefined)),
+  )
+  if (existing >= 0) messages[existing] = { ...message, localKey: messages[existing].localKey }
   else messages.push(message)
 }
 
