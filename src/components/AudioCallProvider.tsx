@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import UserAvatar from './UserAvatar'
+import DisplayName from './DisplayName'
 import { auth } from '../auth/auth'
 import { getStatus, on, onStatusChange, sendLive } from '../services/socket'
 import { saveCallHistory } from '../services/callHistory'
@@ -419,7 +420,7 @@ export default function AudioCallProvider({ children }: { children: ReactNode })
                 className={styles.avatar}
                 fallback={view.peer.slice(0, 2).toUpperCase()}
               />
-              <h3>{view.peer}</h3>
+              <h3><DisplayName username={view.peer} /></h3>
               <p className={`${styles.status} ${view.phase === 'connected' ? styles.connected : ''}`} role="status">{labels[view.phase]}</p>
               <div className={styles.actions}>
                 {view.phase === 'incoming' && (

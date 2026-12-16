@@ -1,40 +1,58 @@
 import { onValue, ref } from 'firebase/database'
 import { getFirebaseDatabase, isFirebaseConfigured } from './firebase'
-import { isValidAvatarUrl } from '../utils/profile'
+import { DISPLAY_NAME_MAX_LENGTH, isValidAvatarUrl } from '../utils/profile'
+
+type PublicProfile = {
+  avatar: string
+  displayName: string
+}
 
 type Entry = {
-  avatar: string
+  profile: PublicProfile
   listeners: Set<() => void>
   stop: () => void
 }
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{1,50}$/
+const EMPTY_PROFILE: PublicProfile = { avatar: '', displayName: '' }
 const entries = new Map<string, Entry>()
 
-export function getAvatar(username: string) {
-  return entries.get(username)?.avatar ?? ''
+function toPublicProfile(value: unknown): PublicProfile {
+  if (!value || typeof value !== 'object') return EMPTY_PROFILE
+  const data = value as Record<string, unknown>
+  const displayName = typeof data.displayName === 'string'
+    ? data.displayName.trim().replace(/\s+/g, ' ').slice(0, DISPLAY_NAME_MAX_LENGTH)
+    : ''
+  return {
+    avatar: isValidAvatarUrl(data.avatar) ? data.avatar : '',
+    displayName,
+  }
 }
 
-export function subscribeAvatar(username: string, listener: () => void) {
+export function getAvatar(username: string) {
+  return entries.get(username)?.profile.avatar ?? ''
+}
+
+export function getDisplayName(username: string) {
+  return entries.get(username)?.profile.displayName ?? ''
+}
+
+export function subscribeProfile(username: string, listener: () => void) {
   if (!isFirebaseConfigured || !USERNAME_PATTERN.test(username)) return () => {}
 
   let entry = entries.get(username)
   if (!entry) {
-    const created: Entry = { avatar: '', listeners: new Set(), stop: () => {} }
+    const created: Entry = { profile: EMPTY_PROFILE, listeners: new Set(), stop: () => {} }
+    const update = (profile: PublicProfile) => {
+      if (profile.avatar === created.profile.avatar && profile.displayName === created.profile.displayName) return
+      created.profile = profile
+      created.listeners.forEach((notify) => notify())
+    }
     try {
       created.stop = onValue(
-        ref(getFirebaseDatabase(), `profiles/${username}/avatar`),
-        (snapshot) => {
-          const value: unknown = snapshot.val()
-          const avatar = isValidAvatarUrl(value) ? value : ''
-          if (avatar === created.avatar) return
-          created.avatar = avatar
-          created.listeners.forEach((notify) => notify())
-        },
-        () => {
-          created.avatar = ''
-          created.listeners.forEach((notify) => notify())
-        },
+        ref(getFirebaseDatabase(), `profiles/${username}`),
+        (snapshot) => update(toPublicProfile(snapshot.val())),
+        () => update(EMPTY_PROFILE),
       )
     } catch {
       return () => {}

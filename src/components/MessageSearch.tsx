@@ -5,6 +5,7 @@ import { requestHistory } from '../services/chatHistory'
 import { formatMessageTime } from '../utils/messageTime'
 import { normalizeSearch, parseSearchMessage, searchableText, searchMessageKey, type SearchMessage } from '../utils/messageSearch'
 import styles from '../assets/css/MessageSearch.module.scss'
+import DisplayName from './DisplayName'
 
 type Props = {
   contact: Contact
@@ -86,11 +87,11 @@ export default function MessageSearch({ contact, messages, onClose, onSelect }: 
         {error && <div role="alert"><p>{error}</p><button type="button" disabled={loading} onClick={() => setRetry((value) => value + 1)}>Thử lại</button></div>}
       </div>
       <div className={styles.results}>
-        {!query && <p className={styles.empty}>Nhập từ khóa để tìm trong đoạn chat với {contact.name}</p>}
+        {!query && <p className={styles.empty}>Nhập từ khóa để tìm trong đoạn chat với {contact.type === 0 ? <DisplayName username={contact.name} /> : contact.name}</p>}
         {query && !loading && !error && results.length === 0 && <p className={styles.empty}>Không tìm thấy tin nhắn phù hợp</p>}
         {results.map((message) => (
           <button type="button" key={searchMessageKey(message)} className={styles.result} onClick={() => onSelect(message)}>
-            <strong>{message.name === me ? 'Bạn' : message.name}</strong>
+            <strong>{message.name === me ? 'Bạn' : <DisplayName username={message.name} />}</strong>
             <span>{searchableText(message.mes)}</span>
             <small>{formatMessageTime(message.createAt)}</small>
           </button>

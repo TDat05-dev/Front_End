@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import ChatComposerTools from './ChatComposerTools'
+import DisplayName from './DisplayName'
 import { findSticker } from '../data/stickers'
 import { buildRichMessage, hasContent, safeLink, type ReplyInfo } from '../utils/richMessage'
 import { readEditorBlocks } from '../utils/editorBlocks'
@@ -253,7 +254,7 @@ export default function RichMessageInput({ disabled, uploading, onSend, onImageS
         <div className={styles.replyBar}>
           <i className="fa-solid fa-reply" aria-hidden="true" />
           <div className={styles.replyBarText}>
-            <strong>Đang trả lời {reply.name}</strong>
+            <strong>Đang trả lời <DisplayName username={reply.name} /></strong>
             <span>{reply.text || '[Tin nhắn]'}</span>
           </div>
           <button type="button" className={styles.formatButton} aria-label="Hủy trả lời" title="Hủy trả lời (Esc)" onClick={onCancelReply}>

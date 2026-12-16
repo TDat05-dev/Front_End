@@ -17,6 +17,7 @@ import type { Message } from '../../data/messages'
 import { addLiveRead, markRead } from '../../data/readMarks'
 import ChatInfoPanel from '../../components/ChatInfoPanel'
 import UserAvatar from '../../components/UserAvatar'
+import DisplayName from '../../components/DisplayName'
 import { requestMessageHistory } from '../../services/chatHistory'
 import { loadContacts, messageVersion, updatePreview } from '../../services/contactList'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
@@ -661,7 +662,7 @@ export default function ChatPage() {
                   </span>
                       <span className={styles.chatInfo}>
                     <span className={`${styles.name} ${unread > 0 ? styles.unreadName : ''}`}>
-                      {contact.name}
+                      {contact.type === 0 ? <DisplayName username={contact.name}/> : contact.name}
                     </span>
                     <span className={styles.lastMessage} title={preview}>
                       {preview}
@@ -694,7 +695,7 @@ export default function ChatPage() {
                     {selectedOnline === true && <span className={styles.online} aria-hidden="true"/>}
                   </span>
                       <div className={styles.headerInfo}>
-                        <h2>{selected.name}</h2>
+                        <h2>{selected.type === 0 ? <DisplayName username={selected.name}/> : selected.name}</h2>
                         <span className={selectedOnline === true ? styles.statusOnline : undefined}>
                           {selected.type === 1
                               ? 'Phòng chat'
@@ -786,12 +787,12 @@ export default function ChatPage() {
                         <div className={styles.bubble}>
                             {selected.type === 1 && message.name !== currentUser && (
                             <strong className={styles.sender}>
-                              {message.name}
+                              <DisplayName username={message.name}/>
                             </strong>
                           )}
                         {reply && (
                           <button type="button" className={styles.replyQuote} onClick={() => jumpToReply(reply, message.localKey)} title="Xem tin nhắn gốc">
-                            <strong>{reply.name}</strong>
+                            <strong><DisplayName username={reply.name}/></strong>
                             <span>{reply.text || '[Tin nhắn]'}</span>
                           </button>
                         )}

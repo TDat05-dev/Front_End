@@ -6,6 +6,7 @@ import { useRoomInfo } from '../hooks/useRoomInfo'
 import { leaveWithNotice } from '../services/rooms'
 import InviteMemberPopup from './InviteMemberPopup'
 import UserAvatar from './UserAvatar'
+import DisplayName from './DisplayName'
 import ChatArchive, { type ArchiveMessage } from './ChatArchive'
 import MessageSearch from './MessageSearch'
 import type { SearchMessage } from '../utils/messageSearch'
@@ -118,7 +119,7 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
           >
             {!isGroup && online !== undefined && <span className={`${styles.dot} ${online ? styles.dotOnline : ''}`} />}
           </UserAvatar>
-          <h3 className={styles.name}>{contact.name}</h3>
+          <h3 className={styles.name}>{isGroup ? contact.name : <DisplayName username={contact.name} />}</h3>
           <span className={`${styles.status} ${!isGroup && online ? styles.statusOnline : ''}`}>{status}</span>
         </div>
 
@@ -168,7 +169,7 @@ export default function ChatInfoPanel({ contact, online, messages, suggestions =
                       fallback={initials(member)}
                     />
                     <span className={styles.memberName}>
-                      {member}
+                      <DisplayName username={member} />
                       {member.toLowerCase() === me.toLowerCase() && <span className={styles.muted}> (Bạn)</span>}
                     </span>
                     {member === room.owner && <span className={styles.ownerBadge}>Trưởng nhóm</span>}

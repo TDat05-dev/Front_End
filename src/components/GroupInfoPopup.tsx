@@ -3,6 +3,7 @@ import styles from '../assets/css/GroupInfoPopup.module.scss'
 import { auth } from '../auth/auth'
 import { useRoomInfo } from '../hooks/useRoomInfo'
 import { leaveWithNotice } from '../services/rooms'
+import DisplayName from './DisplayName'
 
 const AVATAR_COLORS = ['#0068ff', '#12b76a', '#f79009', '#ee46bc', '#7a5af8', '#06aed4']
 
@@ -82,7 +83,7 @@ export default function GroupInfoPopup({ name, onClose, onLeft }: GroupInfoPopup
                     {initials(member)}
                   </span>
                   <span className={styles.name}>
-                    {member}
+                    <DisplayName username={member} />
                     {member.toLowerCase() === me.toLowerCase() && <span className={styles.me}> (Bạn)</span>}
                   </span>
                   {member.toLowerCase() === owner.toLowerCase() && <span className={styles.ownerBadge}>Trưởng nhóm</span>}
