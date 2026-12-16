@@ -9,6 +9,7 @@ import { moveToTop, removeContact } from '../../store/chatSlice'
 import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import UserAvatar from '../../components/UserAvatar'
+import DisplayName from '../../components/DisplayName'
 import { conversationKey, type Contact, type ContactType } from '../../data/contacts'
 
 type SortOrder = 'asc' | 'desc'
@@ -162,7 +163,7 @@ export default function FriendsPage() {
                             <button type="button" className={styles.openChat} onClick={() => openChat(contact)} aria-label={`Nhắn tin với ${contact.name}`}>
                               <Avatar contact={contact} online={contact.type === 0 && online[contact.name] === true} />
                               <div className={styles.info}>
-                                <span className={styles.name}>{contact.name}</span>
+                                <span className={styles.name}>{contact.type === 0 ? <DisplayName username={contact.name} /> : contact.name}</span>
                                 {contact.type === 0 && online[contact.name] === true
                                     ? <span className={`${styles.sub} ${styles.subOnline}`}>Đang hoạt động</span>
                                     : <span className={styles.sub}>{contact.type === 1 ? 'Nhóm' : 'Cá nhân'}</span>}
