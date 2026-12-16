@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { auth } from '../auth/auth'
 import type { Contact } from '../data/contacts'
 import { requestHistory } from '../services/chatHistory'
+import { formatMessageTime } from '../utils/messageTime'
 import { normalizeSearch, parseSearchMessage, searchableText, searchMessageKey, type SearchMessage } from '../utils/messageSearch'
 import styles from '../assets/css/MessageSearch.module.scss'
 
@@ -91,7 +92,7 @@ export default function MessageSearch({ contact, messages, onClose, onSelect }: 
           <button type="button" key={searchMessageKey(message)} className={styles.result} onClick={() => onSelect(message)}>
             <strong>{message.name === me ? 'Bạn' : message.name}</strong>
             <span>{searchableText(message.mes)}</span>
-            <small>{message.createAt ?? ''}</small>
+            <small>{formatMessageTime(message.createAt)}</small>
           </button>
         ))}
       </div>

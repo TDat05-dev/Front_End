@@ -5,6 +5,7 @@ import { requestHistory } from '../services/chatHistory'
 import { parseImageMessage } from '../utils/chatMessage'
 import { formatFileSize, parseFileMessage } from '../utils/fileMessage'
 import { parseVideoMessage } from '../utils/videoMessage'
+import { formatMessageTime } from '../utils/messageTime'
 import styles from '../assets/css/ChatInfoPanel.module.scss'
 
 export type ArchiveMessage = {
@@ -115,17 +116,17 @@ export default function ChatArchive({ contact, messages }: { contact: Contact; m
         {items.map((item) => (
           <div key={item.url}>
             {item.kind === 'image' ? (
-              <a href={item.url} target="_blank" rel="noreferrer" className={styles.archiveImage} title={`${item.sender} · ${item.time}`}>
+              <a href={item.url} target="_blank" rel="noreferrer" className={styles.archiveImage} title={`${item.sender} · ${formatMessageTime(item.time)}`}>
                 <img src={item.url} alt={item.name} loading="lazy" />
               </a>
             ) : item.kind === 'video' ? (
               <div className={styles.archiveVideo}>
                 <video src={item.url} controls preload="metadata" />
                 <a href={item.url} target="_blank" rel="noreferrer">{item.name}</a>
-                <small>{item.sender} · {item.time}</small>
+                <small>{item.sender} · {formatMessageTime(item.time)}</small>
               </div>
             ) : (
-              <a href={item.url} target="_blank" rel="noreferrer" className={styles.file} title={`${item.sender} · ${item.time}`}>
+              <a href={item.url} target="_blank" rel="noreferrer" className={styles.file} title={`${item.sender} · ${formatMessageTime(item.time)}`}>
                 <i className="fa-regular fa-file" aria-hidden="true" />
                 <span className={styles.fileName}>{item.name}</span>
                 <span className={styles.muted}>{formatFileSize(item.size)}</span>

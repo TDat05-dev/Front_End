@@ -7,6 +7,7 @@ import { useAudioCall } from '../../components/AudioCallProvider'
 import { callMessageText, formatCallDuration, parseCallMessage } from '../../utils/callMessage'
 import { confirmSent } from '../../services/confirmMessage'
 import { searchMessageKey, type SearchMessage } from '../../utils/messageSearch'
+import { formatMessageTime } from '../../utils/messageTime'
 import { parseReply, parseRichBlocks, parseRichMessage, type ReplyInfo } from '../../utils/richMessage'
 import RichText from '../../components/RichText'
 import { auth } from '../../auth/auth'
@@ -804,7 +805,7 @@ export default function ChatPage() {
                         <small className={styles.messageMeta}>
                           {message.pending
                             ? 'Chờ xác nhận từ máy chủ'
-                            : message.createAt ?? ''}
+                            : formatMessageTime(message.createAt)}
                         </small>
                       </div>
                       {message.name !== currentUser && replyButton}
